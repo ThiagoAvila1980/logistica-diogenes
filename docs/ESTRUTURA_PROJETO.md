@@ -49,7 +49,7 @@ fluxo_diogenes/
 │   │   └── installation/
 │   ├── db/
 │   │   ├── schema.ts
-│   │   ├── env.ts                  # DATABASE_URL + DIRECT_URL (Postgres)
+│   │   ├── env.ts                  # DATABASE_URL + DIRECT_URL (Supabase)
 │   │   └── index.ts
 │   ├── lib/
 │   │   ├── workflow/

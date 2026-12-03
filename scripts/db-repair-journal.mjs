@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 import pg from "pg";
-import { getDirectDatabaseUrlFromEnv } from "./db-url.mjs";
+import { getDirectDatabaseUrlFromEnv, postgresSslOption } from "./db-url.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = join(__dirname, "../src/db/migrations");
@@ -123,6 +123,7 @@ async function applySql(client, tag, sql) {
 export async function repairDrizzleJournal(connectionString) {
   const client = new pg.Client({
     connectionString,
+    ssl: postgresSslOption(connectionString),
   });
   await client.connect();
 

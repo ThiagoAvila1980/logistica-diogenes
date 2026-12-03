@@ -1,6 +1,6 @@
 import { eq, and, isNull, desc, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { isDatabaseConfigured } from "@/db/env";
+import { isSupabaseConfigured } from "@/db/env";
 import {
   cuttingPlans,
   installationLogs,
@@ -18,7 +18,7 @@ import type {
   NotificationListResult,
 } from "@/lib/notifications/types";
 function useInMemoryNotifications() {
-  return !isDatabaseConfigured();
+  return !isSupabaseConfigured();
 }
 
 function mapRow(row: {

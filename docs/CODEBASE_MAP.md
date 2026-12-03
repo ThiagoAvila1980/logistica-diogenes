@@ -12,7 +12,7 @@ total_tokens: 566204
 
 **Fluxo Diógenes** (`fluxo-diogenes`) é um sistema de logística para uma vidraçaria. Cada **OS** (ordem de serviço) é uma linha de `measurements`, e cada **vão** (peça a instalar) fica dentro do jsonb `items`. A OS percorre medição, corte, transporte e instalação, e cada etapa é concluída por um papel diferente.
 
-**Stack**: Next.js 15 (App Router), React 19, Tailwind 4, Drizzle ORM sobre Postgres, Zod, PWA com Serwist, Dexie para offline, Capacitor (WebView Android), `pdf-lib`, `sharp` e `@napi-rs/canvas`.
+**Stack**: Next.js 15 (App Router), React 19, Tailwind 4, Drizzle ORM sobre Postgres (Supabase), Zod, PWA com Serwist, Dexie para offline, Capacitor (WebView Android), `pdf-lib`, `sharp` e `@napi-rs/canvas`.
 
 ```mermaid
 graph TB
@@ -33,8 +33,8 @@ graph TB
         Comp[components]
     end
     subgraph Infra
-        DB[(Postgres)]
-        ST[(Storage: R2 / local)]
+        DB[(Postgres / Supabase)]
+        ST[(Storage: Supabase / R2 / local)]
         Agent[label-print-agent - Windows USB]
         Mail[Resend e Z-API WhatsApp]
     end
@@ -186,8 +186,8 @@ Retorno padrão: `{ success: true } | { success: false, message, reason? }`. Err
 
 ### Upload e storage (`lib/upload`)
 - As imagens são convertidas para WebP com `sharp` (5 MB no máximo depois da conversão, 20 MB bruto).
-- O provedor primário (`local` ou `r2`) é escolhido por `STORAGE_PRIMARY`. O fallback só entra em erro de cota.
-- A exibição usa a URL pública do arquivo (disco local ou R2).
+- O provedor primário (`local`, `supabase` ou `r2`) é escolhido por `STORAGE_PRIMARY`. O fallback só entra em erro de cota.
+- A exibição usa signed URLs do Supabase (TTL de 1 h, sem cache).
 - `purge-os-files` apaga os arquivos da OS.
 
 ### Etiquetas (`lib/labels` e `label-print-agent`)
@@ -207,7 +207,7 @@ Retorno padrão: `{ success: true } | { success: false, message, reason? }`. Err
 
 ### Scripts (`scripts/`)
 - **`db-apply-*`**: aplicam migrations manuais. **Não atualizam o journal do Drizzle**, então rode depois `db:sync-drizzle-journal` e `db:migration-status`.
-- **Diagnóstico**: `db-ping`.
+- **Diagnóstico**: `db-ping`, `test-db`, `test-pg`, `test-pooler`, `test-direct-ipv6`, `storage-ping`, `storage-usage`.
 - **Dados**: `db-fix-auth`, `db-wipe-local` (apaga tudo do banco local) e `db-scan-scoring-backfill` (`--apply`).
 - **Build**: `prod-build`, `dev-clean`, `cap-strip-flatdir`, `compress-site-images`, `generate-favicon`.
 
@@ -217,7 +217,7 @@ Retorno padrão: `{ success: true } | { success: false, message, reason? }`. Err
 - Validação de entrada com Zod `safeParse`. Datas com timezone.
 - Testes `*.test.ts` ficam ao lado do arquivo (Vitest, ambiente node). O `tsconfig` exclui os testes do `tsc`.
 - `import "server-only"` marca os módulos de servidor (`lib/performance`, `lib/auth/role-access`).
-- Variáveis de ambiente: veja `.env.example`. As principais são `DATABASE_URL`, `DIRECT_URL` (migrations), `SESSION_SECRET`, `LABEL_PRINT_AGENT_TOKEN` e as de R2, Resend e Z-API.
+- Variáveis de ambiente: veja `.env.example`. As principais são `DATABASE_URL` (pooler), `DIRECT_URL` (migrations), `SESSION_SECRET`, `LABEL_PRINT_AGENT_TOKEN` e as de Supabase, R2, Resend e Z-API.
 
 ## Gotchas
 

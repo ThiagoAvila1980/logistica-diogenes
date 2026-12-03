@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process";
 import postgres from "postgres";
-import { getDirectDatabaseUrlFromEnv } from "./db-url.mjs";
+import {
+  getDirectDatabaseUrlFromEnv,
+  postgresSslOption,
+} from "./db-url.mjs";
 import { repairDrizzleJournal } from "./db-repair-journal.mjs";
 
 function describeTarget(url) {
@@ -59,6 +62,7 @@ if (target) {
 
 const sql = postgres(directUrl, {
   prepare: false,
+  ssl: postgresSslOption(directUrl),
   max: 1,
   connect_timeout: 10,
 });

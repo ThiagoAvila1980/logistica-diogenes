@@ -112,7 +112,7 @@ export async function deletePdfAtUrl(url: string): Promise<void> {
 }
 
 /**
- * Lê o cabeçalho do PDF. Não envia o arquivo ao storage — apenas parse em memória.
+ * Lê o cabeçalho do PDF. Não envia o arquivo ao Supabase/R2 — apenas parse em memória.
  * Opcionalmente grava cópia local em public/uploads (não é storage em nuvem).
  */
 export async function savePdfAndParseHeader(

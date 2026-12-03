@@ -1,7 +1,5 @@
 import {
   DeleteObjectCommand,
-  DeleteObjectsCommand,
-  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -15,8 +13,8 @@ type R2Config = {
   publicUrl: string;
 };
 
-function createR2Client(config: R2Config): S3Client {
-  return new S3Client({
+export function createR2StorageProvider(config: R2Config): StorageProvider {
+  const client = new S3Client({
     region: "auto",
     endpoint: `https://${config.accountId}.r2.cloudflarestorage.com`,
     credentials: {
@@ -24,43 +22,6 @@ function createR2Client(config: R2Config): S3Client {
       secretAccessKey: config.secretKey,
     },
   });
-}
-
-export async function deleteR2ByPrefix(
-  config: R2Config,
-  prefix: string,
-): Promise<void> {
-  const client = createR2Client(config);
-  const normalized = prefix.endsWith("/") ? prefix : `${prefix}/`;
-  let continuationToken: string | undefined;
-
-  do {
-    const listed = await client.send(
-      new ListObjectsV2Command({
-        Bucket: config.bucket,
-        Prefix: normalized,
-        ContinuationToken: continuationToken,
-      }),
-    );
-    const keys = (listed.Contents ?? [])
-      .map((item) => item.Key)
-      .filter((key): key is string => Boolean(key));
-    if (keys.length > 0) {
-      await client.send(
-        new DeleteObjectsCommand({
-          Bucket: config.bucket,
-          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
-        }),
-      );
-    }
-    continuationToken = listed.IsTruncated
-      ? listed.NextContinuationToken
-      : undefined;
-  } while (continuationToken);
-}
-
-export function createR2StorageProvider(config: R2Config): StorageProvider {
-  const client = createR2Client(config);
 
   return {
     name: "r2",

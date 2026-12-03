@@ -21,7 +21,7 @@ function drawingStorageKey(
   return `measurements/${osId}/${subfolder}/${filename}`.replace(/\\/g, "/");
 }
 
-/** Converte data URL (WebP ou PNG) e persiste via storage (disco local ou R2). */
+/** Converte data URL (WebP ou PNG) e persiste via storage (local / Supabase / R2). */
 export async function saveBase64Drawing(
   dataUrl: string,
   osId: string,

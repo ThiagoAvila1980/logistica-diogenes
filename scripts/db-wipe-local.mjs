@@ -7,7 +7,7 @@
  * Guard: aborta se DATABASE_URL não apontar para localhost / 127.0.0.1.
  */
 import postgres from "postgres";
-import { getDatabaseUrlFromEnv } from "./db-url.mjs";
+import { getDatabaseUrlFromEnv, postgresSslOption } from "./db-url.mjs";
 
 const url = getDatabaseUrlFromEnv();
 
@@ -28,6 +28,7 @@ if (host !== "localhost" && host !== "127.0.0.1") {
 
 const sql = postgres(url, {
   prepare: false,
+  ssl: postgresSslOption(url),
   max: 1,
   connect_timeout: 15,
 });

@@ -2,6 +2,7 @@ import postgres from "postgres";
 import {
   getDatabaseUrlFromEnv,
   getDirectDatabaseUrlFromEnv,
+  postgresSslOption,
 } from "./db-url.mjs";
 
 function getDatabaseUrl() {
@@ -26,6 +27,7 @@ function describeUrl(label, url) {
 async function pingOnce(label, url) {
   const sql = postgres(url, {
     prepare: false,
+    ssl: postgresSslOption(url),
     max: 1,
     connect_timeout: 10,
   });

@@ -27,6 +27,7 @@ const journal = JSON.parse(readFileSync(journalPath, "utf8"));
 
 const client = new pg.Client({
   connectionString: url,
+  ssl: url.includes("supabase") ? { rejectUnauthorized: false } : undefined,
 });
 
 function hashForTag(tag) {
@@ -58,7 +59,7 @@ try {
     console.log("--- Próximos passos (produção) ---");
     console.log("1. npm run db:ping:prod");
     console.log(
-      "2. Se o app já roda em prod, aplique só o SQL novo (0022 + 0023) no Postgres:",
+      "2. Se o app já roda em prod, aplique só o SQL novo (0022 + 0023) no Supabase:",
     );
     console.log(
       '   ALTER TABLE "cutting_plans" ADD COLUMN IF NOT EXISTS "vidros_feitos" boolean NOT NULL DEFAULT false;',

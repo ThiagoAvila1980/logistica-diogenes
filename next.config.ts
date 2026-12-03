@@ -6,9 +6,18 @@ function remoteImagePatterns(): NonNullable<
 > {
   const patterns: NonNullable<
     NonNullable<NextConfig["images"]>["remotePatterns"]
-  > = [];
+  > = [
+    {
+      protocol: "https",
+      hostname: "*.supabase.co",
+      pathname: "/storage/v1/object/**",
+    },
+  ];
 
-  for (const envUrl of [process.env.R2_PUBLIC_URL]) {
+  for (const envUrl of [
+    process.env.NEXT_PUBLIC_SUPABASE_URL,
+    process.env.R2_PUBLIC_URL,
+  ]) {
     const raw = envUrl?.trim();
     if (!raw) continue;
     try {
