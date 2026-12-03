@@ -10,9 +10,10 @@ node_modules
 .next
 out
 
-# Landing separada — não entra no build do app principal
-site/node_modules
-site/.next
+# Landing, impressora e docs — deploys separados ou só de desenvolvimento
+site
+label-print-agent
+docs
 
 # Capacitor Android — só para build local do app nativo
 android

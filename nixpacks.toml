@@ -1,3 +1,6 @@
+# Legado. O deploy de produção é o Dockerfile na raiz.
+# Este arquivo só entra em ação se o build pack do Coolify ainda estiver em Nixpacks.
+#
 # Coolify/Nixpacks — app principal (Next.js).
 #
 # Trava o build/start de PRODUÇÃO. Sem este arquivo, o Coolify dependia do
