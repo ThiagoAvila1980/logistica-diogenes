@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { measurements } from "@/db/schema";
 import { listMeasurementLookups } from "@/lib/data/lookups";
@@ -42,7 +43,9 @@ async function getProductsReportPayloadDb(): Promise<ProductsReportPayload> {
         scheduledDate: measurements.scheduledDate,
         items: measurements.items,
       })
-      .from(measurements),
+      .from(measurements)
+      // OS arquivada fica fora do relatório até ser desarquivada.
+      .where(isNull(measurements.archivedAt)),
     listMeasurementLookups(),
   ]);
 

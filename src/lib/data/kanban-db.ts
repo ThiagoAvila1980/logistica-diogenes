@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { measurements, pedidos, transportLogs } from "@/db/schema";
 import {
@@ -21,6 +21,7 @@ import {
   aggregateAllVaosInstallationConcluded,
   hasPendingCuttingWorkOnItems,
   hasPendingLogisticsWorkOnItems,
+  hasRemainingUnsentMeasurementItems,
   selectCuttingLineItems,
 } from "@/lib/workflow/aggregates";
 import { loadEspelhoTipoIds } from "@/lib/data/espelho-tipos";
@@ -67,6 +68,9 @@ export async function listKanbanOrdersDb(): Promise<KanbanOrderItem[]> {
     })
     .from(measurements)
     .leftJoin(pedidos, eq(pedidos.idMedicao, measurements.id))
+    // Vale para o quadro e para os relatórios: OS arquivada fica de fora até
+    // ser desarquivada.
+    .where(isNull(measurements.archivedAt))
     .orderBy(desc(measurements.updatedAt));
 
   const osIds = rows.map((row) => row.id);
@@ -211,6 +215,7 @@ export async function listKanbanOrdersDb(): Promise<KanbanOrderItem[]> {
       installerNames: showInstallationColumn
         ? namesFromIds(installerIds, nameById)
         : null,
+      hasUnsentMeasurementVaos: hasRemainingUnsentMeasurementItems(items),
     };
   });
 }

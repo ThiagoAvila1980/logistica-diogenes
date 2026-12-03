@@ -63,7 +63,7 @@ export function PageHeading({
           )}
         </div>
         {children ? (
-          <div className="flex shrink-0 items-center self-start sm:self-auto">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
             {children}
           </div>
         ) : null}

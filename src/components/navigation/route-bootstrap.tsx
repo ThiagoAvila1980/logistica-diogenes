@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { SessionUser } from "@/lib/auth/session-types";
-import { getDefaultRouteForRoles } from "@/lib/auth/permissions";
+import { canAccessRoute, getDefaultRouteForRoles } from "@/lib/auth/permissions";
 import {
   parseGotoParam,
   readStoredRoute,
@@ -13,6 +13,16 @@ import {
 type RouteBootstrapProps = {
   session: SessionUser | null;
 };
+
+function routeAllowedForSession(
+  session: SessionUser,
+  candidate: string | null,
+): string {
+  const fallback = getDefaultRouteForRoles(session.roles);
+  if (!candidate) return fallback;
+  const pathOnly = candidate.split("?")[0] || candidate;
+  return canAccessRoute(session.roles, pathOnly) ? candidate : fallback;
+}
 
 export function RouteBootstrap({ session }: RouteBootstrapProps) {
   const router = useRouter();
@@ -36,8 +46,9 @@ export function RouteBootstrap({ session }: RouteBootstrapProps) {
         return;
       }
 
-      writeStoredRoute(goto);
-      router.replace(goto);
+      const destination = routeAllowedForSession(session, goto);
+      writeStoredRoute(destination);
+      router.replace(destination);
       return;
     }
 
@@ -47,12 +58,7 @@ export function RouteBootstrap({ session }: RouteBootstrapProps) {
     }
 
     const storedRoute = readStoredRoute();
-    if (storedRoute) {
-      router.replace(storedRoute);
-      return;
-    }
-
-    router.replace(getDefaultRouteForRoles(session.roles));
+    router.replace(routeAllowedForSession(session, storedRoute));
   }, [router, session]);
 
   return (

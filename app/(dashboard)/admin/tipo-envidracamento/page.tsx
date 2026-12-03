@@ -14,7 +14,7 @@ export default async function AdminTipoEnvidracamentoPage() {
     <div className="space-y-4">
       <PageHeading
         title="Tipos de envidraçamento"
-        description="Catálogo de sistemas de envidraçamento disponíveis nas medições."
+        description="Catálogo de sistemas de envidraçamento e da comissão por peça."
         icon={PanelTop}
       />
       <TipoEnvidracamentoAdminPanel

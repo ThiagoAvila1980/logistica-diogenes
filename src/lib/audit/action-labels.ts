@@ -26,6 +26,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [AUDIT_ACTIONS.INSTALLATION_NOTES_UPDATED]: "Observações de instalação atualizadas",
   [AUDIT_ACTIONS.INSTALLATION_PHOTOS_UPDATED]: "Fotos atualizadas",
   [AUDIT_ACTIONS.INSTALLATION_VAOS_SENT]: "Vãos enviados à instalação",
+  [AUDIT_ACTIONS.INSTALLATION_SERVICO_EXECUTADO]: "Serviço do vão confirmado",
+  [AUDIT_ACTIONS.COMISSAO_AVULSO_CREATED]: "Lançamento avulso criado",
+  [AUDIT_ACTIONS.COMISSAO_AVULSO_REMOVED]: "Lançamento avulso removido",
+  [AUDIT_ACTIONS.COMISSAO_CARRO_UPDATED]: "Deslocamento com carro atualizado",
 
   [AUDIT_ACTIONS.FIELD_MEASUREMENT_CREATED]: "Medição criada",
   [AUDIT_ACTIONS.FIELD_MEASUREMENT_SAVED]: "Medição salva",

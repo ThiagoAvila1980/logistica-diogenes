@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { CatalogImageUpload } from "@/components/ui/catalog-image-upload";
 import { ResolvedImage } from "@/components/ui/resolved-image";
+import { formatReais, reaisInputValue } from "@/lib/servicos/form";
 
 type TipoEnvidracamentoAdminPanelProps = {
   items: LookupAdminRow[];
@@ -35,6 +36,73 @@ type TipoEnvidracamentoAdminPanelProps = {
   ) => Promise<AdminActionResult>;
   deleteAction: (id: string) => Promise<AdminActionResult>;
 };
+
+function CommissionFields({
+  idPrefix,
+  pending,
+  item,
+}: {
+  idPrefix: string;
+  pending: boolean;
+  item?: LookupAdminRow;
+}) {
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-valor`}>Valor por peça (R$)</Label>
+        <Input
+          id={`${idPrefix}-valor`}
+          name="valorPeca"
+          inputMode="decimal"
+          defaultValue={reaisInputValue(item?.valorPeca)}
+          placeholder="26,00"
+          disabled={pending}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-tempo`}>Tempo</Label>
+        <Input
+          id={`${idPrefix}-tempo`}
+          name="tempo"
+          defaultValue={item?.tempo ?? ""}
+          placeholder="2 h"
+          disabled={pending}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-meta`}>Meta</Label>
+        <Input
+          id={`${idPrefix}-meta`}
+          name="meta"
+          defaultValue={item?.meta ?? ""}
+          placeholder="4 por dia"
+          disabled={pending}
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-bonus`}>Bônus (R$)</Label>
+        <Input
+          id={`${idPrefix}-bonus`}
+          name="bonus"
+          inputMode="decimal"
+          defaultValue={reaisInputValue(item?.bonus)}
+          placeholder="5,00"
+          disabled={pending}
+        />
+      </div>
+    </>
+  );
+}
+
+function commissionSummary(item: LookupAdminRow): string {
+  const parts = [
+    item.valorPeca ? formatReais(item.valorPeca) : null,
+    item.tempo,
+    item.meta,
+    item.bonus ? `bônus ${formatReais(item.bonus)}` : null,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
 
 export function TipoEnvidracamentoAdminPanel({
   items,
@@ -81,8 +149,8 @@ export function TipoEnvidracamentoAdminPanel({
             Novo registro
           </CardTitle>
           <CardDescription>
-            Informe a descrição, a dificuldade e, se desejar, envie uma imagem de
-            referência do sistema.
+            Informe a descrição, a dificuldade, a comissão da peça e, se desejar,
+            envie uma imagem de referência do sistema.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -100,9 +168,9 @@ export function TipoEnvidracamentoAdminPanel({
           <form
             key={createFormKey}
             action={createAction}
-            className="grid gap-4"
+            className="grid gap-4 sm:grid-cols-2"
           >
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="new-descricao">Descrição</Label>
               <Input
                 id="new-descricao"
@@ -112,7 +180,7 @@ export function TipoEnvidracamentoAdminPanel({
                 disabled={createPending}
               />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="new-dificuldade">Dificuldade</Label>
               <Input
                 id="new-dificuldade"
@@ -128,7 +196,10 @@ export function TipoEnvidracamentoAdminPanel({
                 Multiplicador de pontuação por vão (ex.: box=1, sacada=3).
               </p>
             </div>
-            <CatalogImageUpload disabled={createPending} />
+            <CommissionFields idPrefix="new" pending={createPending} />
+            <div className="sm:col-span-2">
+              <CatalogImageUpload disabled={createPending} />
+            </div>
             <Button type="submit" disabled={createPending} className="w-full sm:w-auto">
               {createPending && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -180,6 +251,11 @@ export function TipoEnvidracamentoAdminPanel({
                       </Badge>
                     )}
                   </div>
+                  {commissionSummary(item) ? (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {commissionSummary(item)}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   <Button
@@ -220,10 +296,10 @@ export function TipoEnvidracamentoAdminPanel({
               <form
                 key={`${editing.id}-${editFormKey}`}
                 action={editAction}
-                className="space-y-4"
+                className="grid gap-4 sm:grid-cols-2"
               >
                 <input type="hidden" name="id" value={editing.id} />
-                <div className="space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="edit-descricao">Descrição</Label>
                   <Input
                     id="edit-descricao"
@@ -233,7 +309,7 @@ export function TipoEnvidracamentoAdminPanel({
                     disabled={editPending}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="edit-dificuldade">Dificuldade</Label>
                   <Input
                     id="edit-dificuldade"
@@ -249,11 +325,18 @@ export function TipoEnvidracamentoAdminPanel({
                     Multiplicador de pontuação por vão (ex.: box=1, sacada=3).
                   </p>
                 </div>
-                <CatalogImageUpload
-                  existingUrl={editing.imagemUrl}
-                  disabled={editPending}
+                <CommissionFields
+                  idPrefix="edit"
+                  pending={editPending}
+                  item={editing}
                 />
-                <Button type="submit" disabled={editPending} className="w-full">
+                <div className="sm:col-span-2">
+                  <CatalogImageUpload
+                    existingUrl={editing.imagemUrl}
+                    disabled={editPending}
+                  />
+                </div>
+                <Button type="submit" disabled={editPending} className="w-full sm:col-span-2">
                   {editPending && (
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   )}

@@ -6,6 +6,7 @@ import type { OrderDetail } from "@/lib/data/types";
 import type { FieldMeasurementDraft } from "@/lib/data/field";
 import type { MeasurementLookups } from "@/lib/data/lookup-types";
 import { resolveLookupLabel } from "@/lib/data/lookup-types";
+import { formatVaoServicoLabel } from "@/lib/measurement/vao-servicos";
 import {
   resolveUploadDisplayUrl,
   storageKeyFromPersistedUrl,
@@ -338,6 +339,9 @@ function buildFullSpecLines(
   const envidracamento =
     resolveLookupLabel(lookups.tipoEnvidracamento, item.idTipoEnvidracamento) ??
     "-";
+  const servicos = (item.servicos ?? [])
+    .map((servico) => formatVaoServicoLabel(servico))
+    .join(", ");
 
   const larguras = getLarguras(item);
   const alturas = getAlturas(item);
@@ -357,6 +361,10 @@ function buildFullSpecLines(
     { label: "Vidro:", value: vidro },
     { label: "Tipo de Envidraçamento:", value: envidracamento },
   ];
+
+  if (servicos) {
+    lines.push({ label: "Serviços:", value: servicos });
+  }
 
   const observacao = item.observacao?.trim();
   lines.push({

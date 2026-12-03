@@ -401,6 +401,7 @@ export async function completeInstallationVaoAction(
         throw new WorkflowActionError("Este vão já foi concluído");
       }
 
+      const now = new Date();
       const updatedItems = items.map((i) => {
         if (i.id !== itemId) return i;
         const prev = i.installationProgress ?? { estrutural: false, vidros: false, acabamento: false };
@@ -409,13 +410,12 @@ export async function completeInstallationVaoAction(
           installationProgress: {
             ...prev,
             concluido: true,
+            concluidoEm: now.toISOString(),
             // Garante atribuição ao quem concluiu (filtro de /concluded).
             installerId: prev.installerId ?? session.userId,
           },
         };
       });
-
-      const now = new Date();
       const close = osCloseOnVaoConfirmed({
         etapa: meas.etapa as OsStatus,
         items: updatedItems,

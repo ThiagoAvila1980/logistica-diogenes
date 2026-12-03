@@ -8,6 +8,7 @@ import {
   Truck,
   Hammer,
   CalendarDays,
+  Wallet,
   BadgeCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -21,6 +22,7 @@ const MOBILE_ICONS: Record<string, LucideIcon> = {
   "/logistics": Truck,
   "/installation": Hammer,
   "/installation/agenda": CalendarDays,
+  "/installation/comissao": Wallet,
   "/concluded": BadgeCheck,
 };
 
@@ -31,6 +33,7 @@ const MOBILE_LABELS: Record<string, string> = {
   "/logistics": "Transporte",
   "/installation": "Instalação",
   "/installation/agenda": "Agenda",
+  "/installation/comissao": "Comissão",
   "/concluded": "Concluídos",
 };
 

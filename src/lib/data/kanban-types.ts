@@ -55,6 +55,11 @@ export type KanbanOrderItem = {
   professionalNames?: string | null;
   /** Instalador(es) quando o card também aparece na coluna de instalação */
   installerNames?: string | null;
+  /**
+   * Há envio parcial ao corte: pelo menos um vão segue editável na medição.
+   * Mantém a OS na fase Medição dos relatórios e do kanban.
+   */
+  hasUnsentMeasurementVaos?: boolean;
 };
 
 /** Restaura `Date` após serialização de Server Actions. */

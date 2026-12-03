@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { transportLogs, vehicles, users, measurements } from "@/db/schema";
 import {
@@ -59,7 +59,10 @@ async function getLogisticsReportPayloadDb(): Promise<LogisticsReportPayload> {
           levarVidros: transportLogs.levarVidros,
           createdAt: transportLogs.createdAt,
         })
-        .from(transportLogs),
+        .from(transportLogs)
+        // OS arquivada fica fora do relatório até ser desarquivada.
+        .innerJoin(measurements, eq(transportLogs.idMedicao, measurements.id))
+        .where(isNull(measurements.archivedAt)),
 
       db
         .select({ id: vehicles.id, description: vehicles.description, plate: vehicles.plate })
@@ -74,7 +77,12 @@ async function getLogisticsReportPayloadDb(): Promise<LogisticsReportPayload> {
       db
         .select({ cnt: count(measurements.id) })
         .from(measurements)
-        .where(eq(measurements.etapa, "transporte_perfil")),
+        .where(
+          and(
+            eq(measurements.etapa, "transporte_perfil"),
+            isNull(measurements.archivedAt),
+          ),
+        ),
     ]);
 
   const vehicleMap = new Map(

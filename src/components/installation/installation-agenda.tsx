@@ -77,18 +77,19 @@ export function InstallationAgenda({
       />
 
       <section
-        className="flex flex-wrap items-end gap-2"
+        className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,16rem)_auto] sm:items-end"
         aria-label="Filtro de data"
       >
-        <div className="w-[12rem]">
+        <div className="w-full">
           <label
             htmlFor="agenda-date"
-            className="mb-0.5 block text-xs text-muted-foreground"
+            className="mb-1 block text-sm text-muted-foreground"
           >
             Data
           </label>
           <DateInput
             id="agenda-date"
+            className="h-12 pr-12 text-base"
             value={draft}
             onValueChange={(next) => {
               setDraft(next);
@@ -102,8 +103,7 @@ export function InstallationAgenda({
         <Button
           type="button"
           variant="outline"
-          size="sm"
-          className="h-10"
+          className="h-12 w-full text-base sm:w-auto"
           disabled={selectedDate === todayIso}
           onClick={() => goToDate(todayIso)}
         >
@@ -113,7 +113,7 @@ export function InstallationAgenda({
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold">
+          <h2 className="text-base font-semibold">
             {weekdayLong(selectedDate)}, {formatBrDate(selectedDate)}
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -204,7 +204,7 @@ function AgendaVaoRow({ vao }: { vao: AgendaVaoItem }) {
   return (
     <li
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs",
+        "flex min-h-12 flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm",
         status === "concluido" && "opacity-60",
       )}
     >

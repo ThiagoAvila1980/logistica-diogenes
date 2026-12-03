@@ -195,6 +195,21 @@ describe("getKanbanPhaseIdsForOrder", () => {
     expect(phases).not.toContain("instalacao");
     expect(phases).toContain("concluidos");
   });
+
+  it("mantém a medição quando um vão não foi enviado ao corte e outro já concluiu", () => {
+    const phases = getKanbanPhaseIdsForOrder(
+      makeOrder({
+        status: "concluido",
+        hasUnsentMeasurementVaos: true,
+        installationSteps: completedInstallationSteps,
+      }),
+    );
+
+    expect(phases).toContain("medicao");
+    expect(phases).toContain("concluidos");
+    expect(phases).not.toContain("plano_corte");
+    expect(phases).not.toContain("transporte");
+  });
 });
 
 describe("placeKanbanOrders", () => {

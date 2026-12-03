@@ -1,20 +1,27 @@
-import Link from "next/link";
-import { CalendarDays, Hammer } from "lucide-react";
+import { Hammer } from "lucide-react";
 import { listServiceOrders } from "@/lib/data/orders";
 import { getInstallationListingProgressForOrders } from "@/lib/data/installation-steps-batch";
 import { getInstallationSummaries } from "@/lib/data/installation";
 import { InstallationOrderIndex } from "@/components/installation/installation-order-index";
+import { MeuDiaPanel } from "@/components/installation/meu-dia-panel";
 import { PageHeading } from "@/components/dashboard/page-heading";
-import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/session";
 import {
   isActiveInstallationListing,
   isInstallationIndexCandidate,
 } from "@/lib/installation/filter-orders";
 import { hasPendingInstallationWorkForInstaller } from "@/lib/installation/installation-installer-access";
-import { canViewAllOrders } from "@/lib/auth/permissions";
+import { canViewAllOrders, hasRole } from "@/lib/auth/permissions";
+import { carregarComissaoDia } from "@/lib/data/comissao";
+import { formatDiaCurto, hrefComDia, shiftIsoDate } from "@/lib/comissao/datas";
+import { getSaoPauloIsoDate, resolveAgendaDate } from "@/lib/installation/agenda";
 
-export default async function InstallationIndexPage() {
+export default async function InstallationIndexPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dia?: string }>;
+}) {
+  const params = await searchParams;
   const session = await getSession();
   const roles = session?.roles ?? [];
   const orders = await listServiceOrders();
@@ -64,21 +71,34 @@ export default async function InstallationIndexPage() {
     installerIdFilter,
   );
 
+  const dia = resolveAgendaDate(params.dia, getSaoPauloIsoDate());
+  const comissao =
+    session && hasRole(roles, "instalador") ? await carregarComissaoDia(dia) : null;
+  const meuDia = session ? comissao?.porInstalador[session.userId] : undefined;
+
   return (
-    <div className="space-y-4">
+    <div className={meuDia ? "space-y-4 mobile-form-offset lg:pb-0" : "space-y-4"}>
       <PageHeading
         title="Instalação"
         count={installationOrders.length}
-        description="Checklist de etapas e registro fotográfico do serviço na obra."
+        description="Checklist da obra e o dia de comissão do instalador."
         icon={Hammer}
-      >
-        <Button asChild variant="outline" size="sm">
-          <Link href="/installation/agenda">
-            <CalendarDays className="h-4 w-4" />
-            Agenda do dia
-          </Link>
-        </Button>
-      </PageHeading>
+      />
+
+      {session && meuDia && comissao ? (
+        <MeuDiaPanel
+          userId={session.userId}
+          dataLabel={formatDiaCurto(dia)}
+          dataIso={dia}
+          anteriorHref={hrefComDia("/installation", shiftIsoDate(dia, -1))}
+          proximoHref={hrefComDia("/installation", shiftIsoDate(dia, 1))}
+          deslocamentoCarro={meuDia.deslocamentoCarro}
+          lancamentos={meuDia.lancamentos}
+          catalogo={comissao.catalogo}
+          fechamento={meuDia.fechamento}
+          canEdit
+        />
+      ) : null}
 
       <InstallationOrderIndex
         orders={installationOrders}

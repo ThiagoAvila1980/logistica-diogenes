@@ -23,6 +23,10 @@ export const AUDIT_ACTIONS = {
   INSTALLATION_NOTES_UPDATED: "installation.notes_updated",
   INSTALLATION_PHOTOS_UPDATED: "installation.photos_updated",
   INSTALLATION_VAOS_SENT: "installation.vaos_sent",
+  INSTALLATION_SERVICO_EXECUTADO: "installation.servico_executado",
+  COMISSAO_AVULSO_CREATED: "comissao.avulso_created",
+  COMISSAO_AVULSO_REMOVED: "comissao.avulso_removed",
+  COMISSAO_CARRO_UPDATED: "comissao.carro_updated",
 
   FIELD_MEASUREMENT_CREATED: "field.measurement_created",
   FIELD_MEASUREMENT_SAVED: "field.measurement_saved",

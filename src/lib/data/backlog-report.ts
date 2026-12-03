@@ -8,6 +8,7 @@ import type { OsStatus, MeasurementPriority } from "@/db/schema";
 import { KANBAN_PHASES } from "@/lib/kanban/column-groups";
 import { STATUS_LABELS } from "@/lib/workflow/status-machine";
 import type { SlaStatus } from "@/components/reports/sla-badge";
+import { getKanbanPhaseIdsForOrder } from "@/lib/kanban/phase-placement";
 import {
   countOrdersByKanbanPhase,
   getPrimaryKanbanPhase,
@@ -22,6 +23,7 @@ export type BacklogRow = {
   etapa: OsStatus;
   etapaLabel: string;
   phaseId: string;
+  phaseIds: string[];
   phaseTitle: string;
   priority: MeasurementPriority;
   daysInCurrentStage: number;
@@ -60,7 +62,9 @@ function slaForPriority(days: number, priority: MeasurementPriority): SlaStatus 
 async function getBacklogSummaryDb(): Promise<BacklogSummary> {
   const db = getDb();
   const allKanbanOrders = await listKanbanOrders();
-  const openOrders = allKanbanOrders.filter((o) => o.status !== "concluido");
+  const openOrders = allKanbanOrders.filter(
+    (o) => o.status !== "concluido" || o.hasUnsentMeasurementVaos === true,
+  );
 
   if (openOrders.length === 0) {
     return {
@@ -98,6 +102,7 @@ async function getBacklogSummaryDb(): Promise<BacklogSummary> {
     const enteredAt = lastEnterMap.get(order.id) ?? order.updatedAt;
     const days = daysAgo(enteredAt);
     const phase = getPrimaryKanbanPhase(order);
+    const phaseIds = getKanbanPhaseIdsForOrder(order);
 
     return {
       id: order.id,
@@ -106,6 +111,7 @@ async function getBacklogSummaryDb(): Promise<BacklogSummary> {
       etapa: order.status,
       etapaLabel: STATUS_LABELS[order.status],
       phaseId: phase.id,
+      phaseIds,
       phaseTitle: phase.title,
       priority: order.priority,
       daysInCurrentStage: days,
@@ -167,6 +173,7 @@ function getMockBacklogSummary(): BacklogSummary {
       etapa: "medicao_final",
       etapaLabel: "Final",
       phaseId: "medicao",
+      phaseIds: ["medicao"],
       phaseTitle: "Medição",
       priority: "urgente",
       daysInCurrentStage: 5,
@@ -180,6 +187,7 @@ function getMockBacklogSummary(): BacklogSummary {
       etapa: "cortes",
       etapaLabel: "Cortes",
       phaseId: "plano_corte",
+      phaseIds: ["plano_corte"],
       phaseTitle: "Corte",
       priority: "alta",
       daysInCurrentStage: 4,
@@ -193,6 +201,7 @@ function getMockBacklogSummary(): BacklogSummary {
       etapa: "transporte_perfil",
       etapaLabel: "Perfil",
       phaseId: "transporte",
+      phaseIds: ["transporte"],
       phaseTitle: "Transp.",
       priority: "normal",
       daysInCurrentStage: 2,
@@ -206,6 +215,7 @@ function getMockBacklogSummary(): BacklogSummary {
       etapa: "instalacao_estrutural",
       etapaLabel: "Instalação estrutural",
       phaseId: "instalacao",
+      phaseIds: ["instalacao"],
       phaseTitle: "Instalação",
       priority: "normal",
       daysInCurrentStage: 10,

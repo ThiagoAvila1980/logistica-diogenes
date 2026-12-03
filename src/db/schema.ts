@@ -9,6 +9,7 @@ import {
   boolean,
   integer,
   numeric,
+  date,
   index,
   uniqueIndex,
   primaryKey,
@@ -101,6 +102,14 @@ export const tipoEnvidracamento = pgTable("tipo_envidracamento", {
   imagemUrl: varchar("imagem_url", { length: 2048 }),
   /** Multiplicador de pontuação por vão (ex.: box=1, sacada=3). */
   dificuldade: integer("dificuldade").notNull().default(1),
+  /** Valor da peça para comissão do instalador, em reais. */
+  valorPeca: numeric("valor_peca", { precision: 12, scale: 2 }),
+  /** Duração prevista, texto livre (ex.: "2 h", "1,5 h"). */
+  tempo: varchar("tempo", { length: 64 }),
+  /** Meta para liberar o bônus (ex.: "4 por dia"). */
+  meta: varchar("meta", { length: 64 }),
+  /** Bônus em reais quando a meta fecha. */
+  bonus: numeric("bonus", { precision: 12, scale: 2 }),
 });
 
 export const ambientes = pgTable("ambientes", {
@@ -164,6 +173,48 @@ export const users = pgTable(
     index("idx_users_roles_gin").using("gin", t.roles),
     index("idx_users_active").on(t.active),
   ],
+);
+
+/** Carro do instalador num dia. A comissão só entra se a meta desse dia fechar. */
+export const diasInstalador = pgTable(
+  "dias_instalador",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    data: date("data", { mode: "string" }).notNull(),
+    deslocamentoCarro: boolean("deslocamento_carro").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.data] })],
+);
+
+/** Corrida, visita e assistência lançadas no dia, fora do vão. */
+export const lancamentosAvulsos = pgTable(
+  "lancamentos_avulsos",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    data: date("data", { mode: "string" }).notNull(),
+    servicoId: uuid("servico_id").references(() => servicos.id, {
+      onDelete: "set null",
+    }),
+    quantidade: integer("quantidade").notNull().default(1),
+    horas: numeric("horas", { precision: 6, scale: 2 }),
+    descricao: varchar("descricao", { length: 255 }).notNull(),
+    valor: numeric("valor", { precision: 12, scale: 2 }).notNull(),
+    tempo: varchar("tempo", { length: 64 }),
+    meta: varchar("meta", { length: 64 }),
+    bonus: numeric("bonus", { precision: 12, scale: 2 }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index("idx_lancamentos_avulsos_user_data").on(t.userId, t.data)],
 );
 
 export const measurements = pgTable(

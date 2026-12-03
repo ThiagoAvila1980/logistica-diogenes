@@ -73,6 +73,8 @@ export const itemInstallationProgressSchema = z.object({
    * fotos; não muda depois.
    */
   completedAt: z.string().datetime().nullable().optional(),
+  /** Quando o instalador confirmou o vão. Define o dia da comissão. */
+  concluidoEm: z.string().datetime().nullish(),
 });
 
 export type ItemInstallationProgress = z.infer<typeof itemInstallationProgressSchema>;
@@ -88,6 +90,21 @@ export const itemInstallationStepPhotosSchema = z.object({
 export type ItemInstallationStepPhotos = z.infer<
   typeof itemInstallationStepPhotosSchema
 >;
+
+/** Serviço do catálogo lançado no vão, com o preço da hora da medição. */
+export const vaoServicoSchema = z.object({
+  servicoId: z.string().uuid(),
+  quantidade: z.coerce.number().int().min(1).max(999),
+  descricao: z.string().min(1).max(255),
+  valor: z.string().regex(/^\d+(\.\d{1,2})?$/),
+  tempo: z.string().max(64).nullish(),
+  meta: z.string().max(64).nullish(),
+  bonus: z.string().regex(/^\d+(\.\d{1,2})?$/).nullish(),
+  /** false tira o serviço da comissão. Ausente conta como feito. */
+  executado: z.boolean().optional(),
+});
+
+export type VaoServico = z.infer<typeof vaoServicoSchema>;
 
 /** Motorista, data e veículo designados para um item de ticagem específico do vão */
 export const transportStepAssignmentSchema = z.object({
@@ -133,6 +150,18 @@ export const itemTransportProgressSchema = z.object({
 
 export type ItemTransportProgress = z.infer<typeof itemTransportProgressSchema>;
 
+/** Preço da peça copiado do tipo na medição. A sacada guarda valor por folha. */
+export const comissaoPecaSchema = z.object({
+  descricao: z.string().min(1).max(255),
+  valor: z.string().regex(/^\d+(\.\d{1,2})?$/).nullish(),
+  tempo: z.string().max(64).nullish(),
+  meta: z.string().max(64).nullish(),
+  bonus: z.string().regex(/^\d+(\.\d{1,2})?$/).nullish(),
+  porFolha: z.boolean().optional(),
+});
+
+export type ComissaoPeca = z.infer<typeof comissaoPecaSchema>;
+
 /** Item de medição em campo (desenho + ambiente + dimensões por peça) */
 export const measurementLineItemSchema = z.object({
   id: z.string().min(1),
@@ -176,6 +205,10 @@ export const measurementLineItemSchema = z.object({
   installationProgress: itemInstallationProgressSchema.optional(),
   /** Fotos de evidência por etapa de instalação */
   installationStepPhotos: itemInstallationStepPhotosSchema.optional(),
+  /** Serviços marcados como "no vão" no catálogo. */
+  servicos: z.array(vaoServicoSchema).max(20).optional(),
+  /** Preço da peça na hora da medição. Edição posterior do catálogo não reescreve. */
+  comissaoPeca: comissaoPecaSchema.optional(),
 });
 
 export const measurementItemsSchema = z

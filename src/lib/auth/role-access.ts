@@ -13,6 +13,7 @@ import type { UserRole } from "@/db/schema";
 import {
   ROLE_ROUTE_ACCESS,
   isAdminOnlyPath,
+  isInstallerSession,
   type NavItem,
   NAV_ITEMS,
 } from "@/lib/auth/permissions";
@@ -92,8 +93,9 @@ export async function getRoleScreenMatrix(): Promise<RoleScreenMatrix> {
     }
   }
 
-  // admin sempre tem tudo
+  // admin sempre tem tudo; instalador fica só no módulo de instalação
   matrix["admin"] = new Set(SCREENS.map((s) => s.key));
+  matrix["instalador"] = new Set<ScreenKey>(["installation"]);
 
   cachedMatrix = matrix;
   cacheAt = now;
@@ -111,6 +113,9 @@ export async function saveRoleScreenMatrix(
   const db = tx ?? getDb();
 
   const roles = Object.keys(updates) as Exclude<UserRole, "admin">[];
+  if (updates.instalador) {
+    updates.instalador = ["installation"];
+  }
 
   for (const role of roles) {
     const enabledKeys = new Set(updates[role] ?? []);
@@ -145,6 +150,9 @@ function roleCanAccessScreen(
 ): boolean {
   if (isAdminOnlyPath(pathname)) return role === "admin";
   if (role === "admin") return true;
+  if (role === "instalador") {
+    return screenForPathname(pathname)?.key === "installation";
+  }
 
   const screen = screenForPathname(pathname);
   if (!screen) return false;
@@ -158,6 +166,9 @@ export function canAccessRouteDynamic(
   pathname: string,
   matrix: RoleScreenMatrix,
 ): boolean {
+  if (isInstallerSession(roles)) {
+    return screenForPathname(pathname)?.key === "installation";
+  }
   return roles.some((role) => roleCanAccessScreen(role, pathname, matrix));
 }
 
@@ -166,6 +177,12 @@ export function getNavItemsForRolesDynamic(
   roles: readonly UserRole[],
   matrix: RoleScreenMatrix,
 ): NavItem[] {
+  if (isInstallerSession(roles)) {
+    return NAV_ITEMS.filter(
+      (item) => screenForPathname(item.match)?.key === "installation",
+    );
+  }
+
   const seen = new Set<string>();
   const merged: NavItem[] = [];
 
@@ -211,6 +228,8 @@ export function getDefaultRouteDynamic(
   matrix: RoleScreenMatrix,
 ): string {
   const PRIORITY: UserRole[] = ["admin", "gerente", "medidor", "cortador", "motorista", "instalador"];
+
+  if (isInstallerSession(roles)) return "/installation";
 
   for (const role of PRIORITY) {
     if (!roles.includes(role)) continue;

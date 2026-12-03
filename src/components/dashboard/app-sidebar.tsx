@@ -6,6 +6,7 @@ import {
   Truck,
   Hammer,
   CalendarDays,
+  Wallet,
   BadgeCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const NAV_ICONS: Record<string, LucideIcon> = {
   "/logistics": Truck,
   "/installation": Hammer,
   "/installation/agenda": CalendarDays,
+  "/installation/comissao": Wallet,
   "/concluded": BadgeCheck,
 };
 

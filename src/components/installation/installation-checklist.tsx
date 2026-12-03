@@ -23,11 +23,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { completeInstallationVaoAction } from "@/actions/installation-step-actions";
+import { setServicoVaoExecutadoAction } from "@/actions/comissao-actions";
 import { InstallationStepPhotoButton } from "@/components/installation/installation-step-photo-button";
 import { StageProblemReport } from "@/components/workflow/stage-problem-report";
 import { DrawingPreview } from "@/components/production/drawing-preview";
 import { MeasurementDimensionsSummary } from "@/components/field/measurement-item-view";
-import type { MeasurementLineItem, InstallationDailyNote } from "@/lib/workflow/schemas";
+import type { MeasurementLineItem, InstallationDailyNote, VaoServico } from "@/lib/workflow/schemas";
+import { formatReais } from "@/lib/servicos/form";
 import type { MeasurementLookups } from "@/lib/data/lookup-types";
 import {
   buildVaoItemSubtitle,
@@ -321,6 +323,9 @@ export function InstallationChecklist({
   } | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [osConcludedAt, setOsConcludedAt] = useState<string | null>(concludedAt);
+  const [servicosByItem, setServicosByItem] = useState<Record<string, VaoServico[]>>(
+    () => Object.fromEntries(items.map((item) => [item.id, item.servicos ?? []])),
+  );
 
   const activeItems = items.filter((item) => !concludedIds.has(item.id));
   const concludedItems = items.filter((item) => concludedIds.has(item.id));
@@ -377,6 +382,21 @@ export function InstallationChecklist({
     setIsCompleting(false);
   }
 
+  async function toggleServico(itemId: string, servicoId: string, executado: boolean) {
+    const anterior = servicosByItem[itemId] ?? [];
+    setServicosByItem((atual) => ({
+      ...atual,
+      [itemId]: (atual[itemId] ?? []).map((servico) =>
+        servico.servicoId === servicoId ? { ...servico, executado } : servico,
+      ),
+    }));
+    const result = await setServicoVaoExecutadoAction({ osId, itemId, servicoId, executado });
+    if (!result.success) {
+      setServicosByItem((atual) => ({ ...atual, [itemId]: anterior }));
+      setStepError(result.message);
+    }
+  }
+
   function renderVaoCard(item: MeasurementLineItem, index: number, readOnly = false) {
     const itemProgress = progress[item.id] ?? { estrutural: false, vidros: false, acabamento: false };
     const gates = getItemInstGates(item, isLatePhase, itemProgress);
@@ -388,6 +408,7 @@ export function InstallationChecklist({
     const fullLabel = formatVaoItemFullLabel(subtitle);
     const vaoNumber = getVaoNumber(item, index);
     const isExpanded = expandedId === item.id;
+    const servicos = servicosByItem[item.id] ?? [];
     const upstreamVaoNotes = collectVaoUpstreamObservations({
       stage: "installation",
       itemObservacao: item.observacao,
@@ -434,6 +455,13 @@ export function InstallationChecklist({
             {subtitle.dims ? (
               <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums" title={subtitle.dims}>
                 {subtitle.dims}
+              </p>
+            ) : null}
+            {item.comissaoPeca?.valor ? (
+              <p className="mt-1 text-sm font-medium tabular-nums">
+                {formatReais(item.comissaoPeca.valor)}
+                {item.comissaoPeca.porFolha ? " por folha" : " por peça"}
+                {item.qty > 1 ? ` × ${item.qty}` : ""}
               </p>
             ) : null}
           </button>
@@ -623,8 +651,7 @@ export function InstallationChecklist({
           <div className="border-t px-3 py-2.5">
             <Button
               type="button"
-              size="sm"
-              className="w-full sm:w-auto"
+              className="h-12 w-full text-base"
               onClick={() =>
                 setPendingComplete({
                   itemId: item.id,
@@ -636,6 +663,31 @@ export function InstallationChecklist({
               <BadgeCheck className="mr-2 h-4 w-4" />
               Concluir vão
             </Button>
+          </div>
+        )}
+
+        {isExpanded && servicos.length > 0 && (
+          <div className="space-y-2 px-3 pb-3">
+            <p className="text-sm font-medium text-muted-foreground">Serviços do vão</p>
+            {servicos.map((servico) => {
+              const feito = servico.executado !== false;
+              return (
+                <button
+                  key={servico.servicoId}
+                  type="button"
+                  className={cn(
+                    "flex min-h-12 w-full items-center justify-between gap-3 rounded-md border px-4 py-2 text-left text-base",
+                    feito ? "border-success/40 bg-success/5" : "text-muted-foreground",
+                  )}
+                  onClick={() => toggleServico(item.id, servico.servicoId, !feito)}
+                >
+                  <span className="min-w-0 leading-snug">
+                    {servico.quantidade > 1 ? `${servico.descricao} × ${servico.quantidade}` : servico.descricao}
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold">{feito ? "Feito" : "Não feito"}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 

@@ -222,6 +222,8 @@ export function filterBacklogRows<
     clientName: string;
     priority: string;
     phaseId: string;
+    /** Fases ativas em paralelo. Sem a lista, o filtro usa só `phaseId`. */
+    phaseIds?: string[];
     slaStatus: SlaStatus;
     enteredStageAt: Date | null;
     scheduledDate?: Date | null;
@@ -243,7 +245,10 @@ export function filterBacklogRows<
     ) {
       return false;
     }
-    if (filters.stage !== "all" && row.phaseId !== filters.stage) return false;
+    const phaseIds = row.phaseIds ?? [row.phaseId];
+    if (filters.stage !== "all" && !phaseIds.includes(filters.stage)) {
+      return false;
+    }
     if (filters.sla !== "all" && row.slaStatus !== filters.sla) return false;
     if (
       !matchesDateRange(

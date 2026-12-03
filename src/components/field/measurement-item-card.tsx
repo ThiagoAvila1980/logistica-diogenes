@@ -12,6 +12,9 @@ import { filterDisplayableUploadUrls } from "@/lib/upload/displayable-url";
 import { countItemPhotos } from "@/lib/measurement/item-photos";
 import type { MeasurementLookups } from "@/lib/data/lookup-types";
 import { resolveLookupLabel } from "@/lib/data/lookup-types";
+import { formatVaoServicoLabel } from "@/lib/measurement/vao-servicos";
+import { applyComissaoPeca } from "@/lib/comissao/peca";
+import { formatReais } from "@/lib/servicos/form";
 import { MeasurementDimensionsFields } from "@/components/field/measurement-dimensions-fields";
 import {
   formatDimensionsSummary,
@@ -75,8 +78,12 @@ export function MeasurementItemCard({
     (tipo) => tipo.id === item.idTipoEnvidracamento,
   );
 
+  function publish(next: MeasurementLineItem) {
+    onChange(applyComissaoPeca(next, lookups.tipoEnvidracamento));
+  }
+
   function handleDrawingsChange(newDrawings: DrawingItem[]) {
-    onChange({
+    publish({
       ...item,
       drawings: newDrawings,
       // Mantém drawingUrl para compatibilidade com código legado (produção/corte)
@@ -124,7 +131,7 @@ export function MeasurementItemCard({
     field: K,
     value: MeasurementLineItem[K],
   ) {
-    onChange({ ...item, [field]: value });
+    publish({ ...item, [field]: value });
   }
 
   const ambienteLabel = resolveLookupLabel(
@@ -135,6 +142,9 @@ export function MeasurementItemCard({
   const hasDimensions =
     Boolean(item.idAmbiente) || item.qty > 0 || hasAnyDimensionValue(item);
   const dimensionsSummary = formatDimensionsSummary(item);
+  const servicoResumo = (item.servicos ?? [])
+    .map((servico) => formatVaoServicoLabel(servico))
+    .join(", ");
   const savedPhotoUrls = filterDisplayableUploadUrls(item.photos ?? []);
   const photoCount = countItemPhotos(item, pendingFiles.length);
   const vaoNumber = getVaoNumber(item, index);
@@ -184,13 +194,20 @@ export function MeasurementItemCard({
         </div>
       </div>
 
-      {!expanded && hasDimensions && (
+      {!expanded && (hasDimensions || servicoResumo) && (
         <div className="mt-2 space-y-0.5 text-xs text-muted-foreground">
           {ambienteLabel ? (
             <p className="font-medium text-foreground">{ambienteLabel}</p>
           ) : null}
           {dimensionsSummary ? (
             <p className="tabular-nums">{dimensionsSummary}</p>
+          ) : null}
+          {servicoResumo ? <p className="line-clamp-2">{servicoResumo}</p> : null}
+          {item.comissaoPeca?.valor ? (
+            <p className="tabular-nums text-foreground">
+              {formatReais(item.comissaoPeca.valor)}
+              {item.comissaoPeca.porFolha ? " por folha" : " por peça"}
+            </p>
           ) : null}
           {item.observacao?.trim() ? (
             <p className="line-clamp-2 italic">{item.observacao.trim()}</p>
@@ -231,7 +248,7 @@ export function MeasurementItemCard({
             <MeasurementDimensionsFields
               item={item}
               disabled={disabled}
-              onChange={onChange}
+              onChange={publish}
             />
             <MeasurementItemSpecFields
               lookups={lookups}
@@ -240,10 +257,11 @@ export function MeasurementItemCard({
                 idCor: item.idCor ?? null,
                 idTipoVidro: item.idTipoVidro ?? null,
                 idTipoEnvidracamento: item.idTipoEnvidracamento ?? null,
+                servicos: item.servicos,
               }}
               disabled={disabled}
               onChange={(specValues) =>
-                onChange({
+                publish({
                   ...item,
                   ...specValues,
                 })

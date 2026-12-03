@@ -2,6 +2,7 @@ import type { MeasurementLineItem } from "@/lib/workflow/schemas";
 import type { MeasurementLookups } from "@/lib/data/lookup-types";
 import { resolveLookupLabel } from "@/lib/data/lookup-types";
 import { formatDimensionsSummary } from "@/lib/measurement/dimensions";
+import { formatVaoServicoLabel } from "@/lib/measurement/vao-servicos";
 
 export type VaoItemSubtitle = {
   spec: string;
@@ -33,8 +34,11 @@ export function buildVaoItemSubtitle(
     lookups?.tipoEnvidracamento ?? [],
     item.idTipoEnvidracamento ?? null,
   );
+  const servicos = (item.servicos ?? [])
+    .map((servico) => formatVaoServicoLabel(servico))
+    .join(", ");
   const dims = formatDimensionsSummary(item);
-  const specParts = [ambiente, envidracamento].filter(Boolean);
+  const specParts = [ambiente, envidracamento, servicos].filter(Boolean);
   const spec =
     specParts.length > 0
       ? specParts.join(" — ")

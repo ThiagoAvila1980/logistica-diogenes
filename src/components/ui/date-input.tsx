@@ -101,7 +101,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           value={display}
           disabled={disabled}
           onChange={handleTextChange}
-          className={cn("pr-8", className)}
+          className={cn("pr-12", className)}
           {...props}
         />
         <button
@@ -109,7 +109,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           disabled={disabled}
           onClick={openCalendar}
           className={cn(
-            "absolute right-1 flex h-6 w-6 items-center justify-center rounded-sm text-muted-foreground transition-colors",
+            "absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors",
             "hover:bg-muted hover:text-foreground",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             "disabled:pointer-events-none disabled:opacity-50",
@@ -117,7 +117,7 @@ export const DateInput = React.forwardRef<HTMLInputElement, DateInputProps>(
           aria-label="Abrir calendário"
           tabIndex={-1}
         >
-          <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+          <CalendarDays className="h-5 w-5" aria-hidden />
         </button>
         <input
           ref={nativeDateRef}

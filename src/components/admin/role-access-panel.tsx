@@ -143,17 +143,37 @@ export function RoleAccessPanel({ initialMatrix }: { initialMatrix: RoleMatrix }
                   className={cn("transition-colors hover:bg-muted/20")}
                 >
                   <td className="px-4 py-3 font-medium text-foreground">
-                    {ROLE_LABELS[role]}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>{ROLE_LABELS[role]}</span>
+                      {role === "instalador" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                          <Lock className="h-3 w-3" />
+                          Só instalação
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
-                  {SCREENS.map((screen) => (
-                    <td key={screen.key} className="px-3 py-3 text-center">
-                      <MatrixCheckbox
-                        name={`${role}:${screen.key}`}
-                        checked={matrix[role]?.[screen.key] ?? false}
-                        onChange={() => toggleCell(role, screen.key)}
-                      />
-                    </td>
-                  ))}
+                  {SCREENS.map((screen) => {
+                    const installerOnly = role === "instalador";
+                    return (
+                      <td key={screen.key} className="px-3 py-3 text-center">
+                        <MatrixCheckbox
+                          name={`${role}:${screen.key}`}
+                          checked={
+                            installerOnly
+                              ? screen.key === "installation"
+                              : (matrix[role]?.[screen.key] ?? false)
+                          }
+                          disabled={installerOnly}
+                          onChange={
+                            installerOnly
+                              ? undefined
+                              : () => toggleCell(role, screen.key)
+                          }
+                        />
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

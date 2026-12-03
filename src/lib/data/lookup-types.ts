@@ -5,6 +5,20 @@ export type LookupOption = {
   imagemUrl?: string | null;
   /** Multiplicador de pontuação por vão (tipos de envidraçamento). */
   dificuldade?: number;
+  /** Comissão da peça. Ausente em caches antigos do tipo. */
+  valorPeca?: string | null;
+  tempo?: string | null;
+  meta?: string | null;
+  bonus?: string | null;
+};
+
+export type ServicoVaoCatalogo = {
+  id: string;
+  descricao: string;
+  valor: string;
+  tempo?: string | null;
+  meta?: string | null;
+  bonus?: string | null;
 };
 
 export type MeasurementLookups = {
@@ -12,6 +26,8 @@ export type MeasurementLookups = {
   tipoVidro: LookupOption[];
   tipoEnvidracamento: LookupOption[];
   ambientes: LookupOption[];
+  /** Serviços com escopo "no vão". Ausente em caches antigos. */
+  servicosVao?: ServicoVaoCatalogo[];
 };
 
 export function resolveLookupLabel(

@@ -27,6 +27,19 @@ function emptyToNull(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/** Vazio vira null. Texto preenchido precisa ser um valor em reais. */
+export function parseOptionalReais(
+  value: unknown,
+  label: string,
+): { ok: true; value: string | null } | { ok: false; message: string } {
+  if (typeof value !== "string" || !value.trim()) {
+    return { ok: true, value: null };
+  }
+  const parsed = parseReais(value);
+  if (!parsed) return { ok: false, message: `Informe ${label} em reais` };
+  return { ok: true, value: parsed };
+}
+
 /** Aceita "50", "50,00" e "1.234,56". Devolve o valor com duas casas para o numeric. */
 export function parseReais(value: unknown): string | null {
   if (typeof value !== "string") return null;

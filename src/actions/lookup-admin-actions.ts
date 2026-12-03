@@ -17,6 +17,7 @@ import type { AdminActionResult } from "@/actions/vehicle-actions";
 import { getDb } from "@/db";
 import { recordAuditEvent } from "@/lib/audit/record-audit-event";
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
+import { parseOptionalReais } from "@/lib/servicos/form";
 
 export type LookupEntity = "cores" | "tipo_vidro" | "tipo_envidracamento" | "ambientes";
 
@@ -29,6 +30,16 @@ const tipoEnvidracamentoSchema = lookupSchema.extend({
   dificuldade: z.coerce.number().int().min(1, "Mínimo 1").max(99, "Máximo 99"),
 });
 
+function optionalCatalogText(
+  value: FormDataEntryValue | null,
+  label: string,
+): { ok: true; value: string | null } | { ok: false; message: string } {
+  if (typeof value !== "string" || !value.trim()) return { ok: true, value: null };
+  const trimmed = value.trim();
+  if (trimmed.length > 64) return { ok: false, message: `${label} muito longo` };
+  return { ok: true, value: trimmed };
+}
+
 const ENTITY_CONFIG: Record<
   LookupEntity,
   {
@@ -39,6 +50,10 @@ const ENTITY_CONFIG: Record<
       descricao: string;
       imagemUrl?: string | null;
       dificuldade?: number;
+      valorPeca?: string | null;
+      tempo?: string | null;
+      meta?: string | null;
+      bonus?: string | null;
     }, tx?: AnyDb) => Promise<string>;
     deleteDb: (id: string, tx?: AnyDb) => Promise<void>;
     countDupDb: (descricao: string, excludeId?: string) => Promise<number>;
@@ -253,6 +268,16 @@ export async function saveTipoEnvidracamento(
     };
   }
 
+  const valor = parseOptionalReais(formData.get("valorPeca"), "o valor por peça");
+  if (!valor.ok) return { success: false, message: valor.message };
+  const bonus = parseOptionalReais(formData.get("bonus"), "o bônus");
+  if (!bonus.ok) return { success: false, message: bonus.message };
+
+  const tempo = optionalCatalogText(formData.get("tempo"), "Tempo");
+  if (!tempo.ok) return { success: false, message: tempo.message };
+  const meta = optionalCatalogText(formData.get("meta"), "Meta");
+  if (!meta.ok) return { success: false, message: meta.message };
+
   const { id, descricao, dificuldade } = parsed.data;
   const config = ENTITY_CONFIG.tipo_envidracamento;
   const removeImagem = formData.get("removeImagem") === "1";
@@ -293,7 +318,16 @@ export async function saveTipoEnvidracamento(
     let savedId: string;
     const db = getDb();
     await db.transaction(async (tx) => {
-      savedId = await config.upsertDb({ id, descricao, imagemUrl, dificuldade }, tx);
+      savedId = await config.upsertDb({
+        id,
+        descricao,
+        imagemUrl,
+        dificuldade,
+        valorPeca: valor.value,
+        tempo: tempo.value,
+        meta: meta.value,
+        bonus: bonus.value,
+      }, tx);
 
       await recordAuditEvent(tx, {
         action: id ? AUDIT_ACTIONS.ADMIN_LOOKUP_UPDATED : AUDIT_ACTIONS.ADMIN_LOOKUP_CREATED,

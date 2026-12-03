@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatReais, parseReais, parseServicoForm } from "./form";
+import { formatReais, parseOptionalReais, parseReais, parseServicoForm } from "./form";
 
 const base = {
   descricao: "Mola",
@@ -22,6 +22,20 @@ describe("parseReais", () => {
     expect(parseReais("")).toBeNull();
     expect(parseReais("abc")).toBeNull();
     expect(parseReais("-5")).toBeNull();
+  });
+});
+
+describe("parseOptionalReais", () => {
+  it("aceita vazio e rejeita texto", () => {
+    expect(parseOptionalReais("", "o valor por peça")).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(parseOptionalReais("26,00", "o valor por peça")).toEqual({
+      ok: true,
+      value: "26.00",
+    });
+    expect(parseOptionalReais("dez", "o bônus").ok).toBe(false);
   });
 });
 

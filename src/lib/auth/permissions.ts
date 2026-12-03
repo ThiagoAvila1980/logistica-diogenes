@@ -37,7 +37,7 @@ export const ROLE_ROUTE_ACCESS: Record<UserRole, readonly string[]> = {
   medidor: ["/field"],
   cortador: ["/production"],
   motorista: ["/logistics"],
-  instalador: ["/installation", "/concluded"],
+  instalador: ["/installation"],
 };
 
 const DEFAULT_ROUTE_PRIORITY: readonly UserRole[] = [
@@ -61,6 +61,12 @@ export function hasAnyRole(
   allowed: readonly UserRole[],
 ): boolean {
   return allowed.some((role) => roles.includes(role));
+}
+
+/** Só o papel de instalador: o módulo de instalação é a única tela. */
+export function isInstallerSession(roles: readonly UserRole[]): boolean {
+  const unique = new Set(roles);
+  return unique.size === 1 && unique.has("instalador");
 }
 
 export function normalizeRoles(
@@ -89,6 +95,8 @@ function getDefaultRouteForSingleRole(role: UserRole): string {
 }
 
 export function getDefaultRouteForRoles(roles: readonly UserRole[]): string {
+  if (isInstallerSession(roles)) return "/installation";
+
   for (const role of DEFAULT_ROUTE_PRIORITY) {
     if (hasRole(roles, role)) {
       return getDefaultRouteForSingleRole(role);
@@ -130,6 +138,9 @@ export function canAccessRoute(
   roles: readonly UserRole[],
   pathname: string,
 ): boolean {
+  if (isInstallerSession(roles)) {
+    return canAccessRouteForRole("instalador", pathname);
+  }
   return roles.some((role) => canAccessRouteForRole(role, pathname));
 }
 
@@ -166,9 +177,9 @@ export function canEditMeasurementHeader(roles: readonly UserRole[]): boolean {
   return canViewAllOrders(roles);
 }
 
-/** Concluídos: admin e gerente veem tudo; instalador vê só o que executou. */
+/** Concluídos: admin e gerente. O instalador fica só no módulo de instalação. */
 export function canAccessConcludedPage(roles: readonly UserRole[]): boolean {
-  return hasAnyRole(roles, ["admin", "gerente", "instalador"]);
+  return hasAnyRole(roles, ["admin", "gerente"]);
 }
 
 export function canViewAllConcludedOrders(roles: readonly UserRole[]): boolean {
@@ -192,6 +203,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/logistics", label: "Transporte", match: "/logistics" },
   { href: "/installation", label: "Instalação", match: "/installation" },
   { href: "/installation/agenda", label: "Agenda", match: "/installation/agenda" },
+  { href: "/installation/comissao", label: "Comissão", match: "/installation/comissao" },
   { href: "/concluded", label: "Concluídos", match: "/concluded" },
 ];
 
@@ -297,6 +309,10 @@ export function isReportsPath(pathname: string): boolean {
 }
 
 export function getNavItemsForRoles(roles: readonly UserRole[]): NavItem[] {
+  if (isInstallerSession(roles)) {
+    return NAV_ITEMS.filter((item) => canAccessRouteForRole("instalador", item.match));
+  }
+
   const seen = new Set<string>();
   const merged: NavItem[] = [];
 

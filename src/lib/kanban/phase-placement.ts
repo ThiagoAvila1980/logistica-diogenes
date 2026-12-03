@@ -73,6 +73,10 @@ export function getKanbanPhaseIdsForOrder(os: KanbanOrderItem): string[] {
     }
   }
 
+  if (os.hasUnsentMeasurementVaos) {
+    phases.add("medicao");
+  }
+
   const cutting = toCuttingStepsGate(os);
   if (
     cutting &&

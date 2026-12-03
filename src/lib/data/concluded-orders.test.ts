@@ -60,13 +60,13 @@ function makeOrder(
 }
 
 describe("concluded access roles", () => {
-  it("permite admin, gerente e instalador", () => {
+  it("permite admin e gerente", () => {
     expect(canAccessConcludedPage(["admin"])).toBe(true);
     expect(canAccessConcludedPage(["gerente"])).toBe(true);
-    expect(canAccessConcludedPage(["instalador"])).toBe(true);
   });
 
   it("bloqueia demais papéis", () => {
+    expect(canAccessConcludedPage(["instalador"])).toBe(false);
     expect(canAccessConcludedPage(["medidor"])).toBe(false);
     expect(canAccessConcludedPage(["cortador"])).toBe(false);
     expect(canAccessConcludedPage(["motorista"])).toBe(false);

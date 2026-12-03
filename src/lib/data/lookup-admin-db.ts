@@ -8,6 +8,10 @@ export type LookupAdminRow = {
   usageCount: number;
   imagemUrl?: string | null;
   dificuldade?: number;
+  valorPeca?: string | null;
+  tempo?: string | null;
+  meta?: string | null;
+  bonus?: string | null;
 };
 
 function normalizeDescricao(descricao: string): string {
@@ -140,6 +144,10 @@ export async function listTipoEnvidracamentoAdminDb(): Promise<LookupAdminRow[]>
       descricao: tipoEnvidracamento.descricao,
       imagemUrl: tipoEnvidracamento.imagemUrl,
       dificuldade: tipoEnvidracamento.dificuldade,
+      valorPeca: tipoEnvidracamento.valorPeca,
+      tempo: tipoEnvidracamento.tempo,
+      meta: tipoEnvidracamento.meta,
+      bonus: tipoEnvidracamento.bonus,
       usageCount: sql<number>`(
         select count(*)::int
         from ${measurements} m
@@ -155,6 +163,10 @@ export async function listTipoEnvidracamentoAdminDb(): Promise<LookupAdminRow[]>
     descricao: r.descricao,
     imagemUrl: r.imagemUrl,
     dificuldade: r.dificuldade,
+    valorPeca: r.valorPeca,
+    tempo: r.tempo,
+    meta: r.meta,
+    bonus: r.bonus,
     usageCount: r.usageCount,
   }));
 }
@@ -188,19 +200,32 @@ export async function upsertTipoEnvidracamentoDb(data: {
   descricao: string;
   imagemUrl?: string | null;
   dificuldade?: number;
+  valorPeca?: string | null;
+  tempo?: string | null;
+  meta?: string | null;
+  bonus?: string | null;
 }, tx?: AnyDb): Promise<string> {
   const db = tx ?? getDb();
   const descricao = data.descricao.trim();
   const imagemUrl = data.imagemUrl ?? null;
   const dificuldade = data.dificuldade ?? 1;
+  const comissao = {
+    valorPeca: data.valorPeca ?? null,
+    tempo: data.tempo ?? null,
+    meta: data.meta ?? null,
+    bonus: data.bonus ?? null,
+  };
   if (data.id) {
     await db
       .update(tipoEnvidracamento)
-      .set({ descricao, imagemUrl, dificuldade })
+      .set({ descricao, imagemUrl, dificuldade, ...comissao })
       .where(eq(tipoEnvidracamento.idTipoEnvidracamento, data.id));
     return data.id;
   }
-  const [inserted] = await db.insert(tipoEnvidracamento).values({ descricao, imagemUrl, dificuldade }).returning({ id: tipoEnvidracamento.idTipoEnvidracamento });
+  const [inserted] = await db
+    .insert(tipoEnvidracamento)
+    .values({ descricao, imagemUrl, dificuldade, ...comissao })
+    .returning({ id: tipoEnvidracamento.idTipoEnvidracamento });
   return inserted.id;
 }
 

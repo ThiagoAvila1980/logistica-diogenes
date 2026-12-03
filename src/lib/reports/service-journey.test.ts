@@ -171,4 +171,46 @@ describe("filterServiceJourneyRows", () => {
     expect(filtered).toHaveLength(1);
     expect(filtered[0]?.id).toBe("done");
   });
+
+  it("filtra por medição quando um vão segue na medição e outro já concluiu", () => {
+    const rows = [
+      buildServiceJourneyRow(
+        baseOrder({
+          id: "parcial",
+          status: "concluido",
+          hasUnsentMeasurementVaos: true,
+          transportSteps: null,
+          installationSteps: {
+            instalacaoEstruturalFeita: true,
+            instalacaoVidrosFeita: true,
+            instalacaoAcabamentoFeito: true,
+            todosVaosConcluidos: true,
+          },
+        }),
+      ),
+      buildServiceJourneyRow(
+        baseOrder({
+          id: "fechada",
+          status: "concluido",
+          transportSteps: null,
+          installationSteps: {
+            instalacaoEstruturalFeita: true,
+            instalacaoVidrosFeita: true,
+            instalacaoAcabamentoFeito: true,
+            todosVaosConcluidos: true,
+          },
+        }),
+      ),
+    ];
+
+    const filtered = filterServiceJourneyRows(rows, {
+      ...DEFAULT_SERVICE_REPORT_FILTERS,
+      stage: "medicao",
+    });
+
+    expect(filtered.map((row) => row.id)).toEqual(["parcial"]);
+    expect(
+      filtered[0]?.phases.find((phase) => phase.phaseId === "medicao")?.state,
+    ).toBe("current");
+  });
 });
