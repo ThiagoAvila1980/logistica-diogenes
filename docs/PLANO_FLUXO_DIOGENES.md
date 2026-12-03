@@ -109,7 +109,7 @@ O Logística Diógenes transforma a operação de uma vidraçaria de **processos
 
 | Tecnologia | Papel |
 |------------|-------|
-| **Supabase** | Banco principal |
+| **PostgreSQL** | Banco principal |
 | **Drizzle ORM** | Schema, queries tipadas, migrations |
 | **Drizzle Kit** | `generate`, `migrate`, `studio` |
 | **Zod** | Validação de payloads e campos JSONB |
@@ -220,7 +220,7 @@ import Button from "@/components/ui/Button";
 
 ### Modos de execução
 
-O app sempre roda com Postgres configurado via `DATABASE_URL` (Supabase pooler ou PostgreSQL local) — Drizzle + Supabase PostgreSQL. O modo demo/mock em memória foi removido.
+O app sempre roda com Postgres configurado via `DATABASE_URL` (PostgreSQL no VPS ou local) — Drizzle ORM. O modo demo/mock em memória foi removido.
 
 ---
 
@@ -563,7 +563,7 @@ Opções alinhadas à stack atual:
 
 | Opção | Prós | Observação |
 |-------|------|------------|
-| **Supabase Auth** | Já há MCP Supabase no ecossistema; RLS futuro | Mapear `auth.users.id` → `users.id` |
+| **Sessão própria** | HMAC com `SESSION_SECRET`; papéis em `users.roles` | Já é o que o app usa |
 | **NextAuth / Auth.js** | Integração nativa Next.js | Credentials ou OAuth; sessão em JWT ou DB |
 
 Fluxo mínimo:
@@ -788,7 +788,7 @@ O desenvolvimento segue fases incrementais, priorizando o fluxo crítico da OS e
 | Módulo Orçamento | Itens, margem, envio e aprovação | Implementado |
 | Server Actions | Avanço e revisão de status com validação | Implementado |
 | Modo demo | Dados mock sem `DATABASE_URL` | Implementado |
-| Persistência | Supabase (PostgreSQL) + Drizzle ORM + migrations | Implementado |
+| Persistência | PostgreSQL + Drizzle ORM + migrations | Implementado |
 
 ### Fase 2 — Operação completa + RBAC
 

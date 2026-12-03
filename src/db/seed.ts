@@ -2,7 +2,7 @@ import "dotenv/config";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import postgres from "postgres";
-import { getDirectDatabaseUrl, isRemoteSupabaseUrl } from "./env";
+import { getDirectDatabaseUrl } from "./env";
 import * as schema from "./schema";
 import { hashPassword } from "@/lib/auth/password";
 import { DEMO_DEFAULT_PASSWORD } from "@/lib/auth/demo-password";
@@ -10,13 +10,12 @@ import { DEMO_DEFAULT_PASSWORD } from "@/lib/auth/demo-password";
 const connectionString = getDirectDatabaseUrl();
 const client = postgres(connectionString, {
   prepare: false,
-  ssl: isRemoteSupabaseUrl(connectionString) ? "require" : undefined,
   max: 1,
 });
 const db = drizzle(client, { schema });
 
 async function main() {
-  console.log("🌱 Seeding Supabase...");
+  console.log("🌱 Seeding Postgres...");
 
   await db.execute(sql`
     TRUNCATE TABLE

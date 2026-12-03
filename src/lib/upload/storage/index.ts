@@ -1,28 +1,20 @@
 import { randomUUID } from "crypto";
-import { getStorageConfig } from "./config";
+import { getStorageConfig, type StorageProviderName } from "./config";
 import { createLocalStorageProvider } from "./local";
 import { createR2StorageProvider } from "./r2";
 import { isStorageQuotaError } from "./quota";
-import { createSupabaseStorageProvider } from "./supabase";
 import type { StorageProvider } from "./types";
 import { isPersistedUploadUrl } from "./url-utils";
 
-function buildProvider(name: "local" | "supabase" | "r2"): StorageProvider {
+function buildProvider(name: StorageProviderName): StorageProvider {
   const config = getStorageConfig();
-  switch (name) {
-    case "supabase":
-      if (!config.hasSupabase) {
-        return createLocalStorageProvider();
-      }
-      return createSupabaseStorageProvider(config.supabase!.bucket);
-    case "r2":
-      if (!config.hasR2 || !config.r2) {
-        throw new Error("Cloudflare R2 não configurado");
-      }
-      return createR2StorageProvider(config.r2);
-    default:
-      return createLocalStorageProvider();
+  if (name === "r2") {
+    if (!config.hasR2 || !config.r2) {
+      throw new Error("Cloudflare R2 não configurado");
+    }
+    return createR2StorageProvider(config.r2);
   }
+  return createLocalStorageProvider();
 }
 
 function getProviders(): { primary: StorageProvider; fallback: StorageProvider | null } {

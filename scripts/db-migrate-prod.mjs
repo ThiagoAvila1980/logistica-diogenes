@@ -1,9 +1,7 @@
 import { spawnSync } from "node:child_process";
 import postgres from "postgres";
-import {
-  getDirectDatabaseUrlFromEnv,
-  postgresSslOption,
-} from "./db-url.mjs";
+import { getDirectDatabaseUrlFromEnv } from "./db-url.mjs";
+import { repairDrizzleJournal } from "./db-repair-journal.mjs";
 
 function describeTarget(url) {
   try {
@@ -61,7 +59,6 @@ if (target) {
 
 const sql = postgres(directUrl, {
   prepare: false,
-  ssl: postgresSslOption(directUrl),
   max: 1,
   connect_timeout: 10,
 });
@@ -78,7 +75,17 @@ try {
   await sql.end({ timeout: 1 }).catch(() => {});
 }
 
-console.log("\nAplicando migrations...\n");
+console.log("\nSincronizando journal e aplicando o que falta...\n");
+try {
+  await repairDrizzleJournal(directUrl);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`❌ Falha ao aplicar migrations pendentes: ${message}`);
+  printDockerHints(target);
+  process.exit(1);
+}
+
+console.log("\nConferindo com drizzle-kit migrate...\n");
 
 const result = spawnSync(
   process.execPath,

@@ -38,10 +38,3 @@ export function getDirectDatabaseUrlFromEnv() {
   return getDatabaseUrlFromEnv();
 }
 
-export function isRemoteSupabaseUrl(url) {
-  return url.includes("supabase.com") || url.includes("supabase.co");
-}
-
-export function postgresSslOption(url) {
-  return isRemoteSupabaseUrl(url) ? "require" : undefined;
-}

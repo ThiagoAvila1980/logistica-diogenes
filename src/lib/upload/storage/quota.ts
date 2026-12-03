@@ -1,4 +1,4 @@
-/** Detecta erro de cota / espaço no Supabase Storage para acionar fallback R2. */
+/** Detecta erro de cota ou espaço para acionar o provedor de fallback. */
 export function isStorageQuotaError(err: unknown): boolean {
   const message = (
     err instanceof Error ? err.message : String(err ?? "")

@@ -30,7 +30,6 @@ const journal = JSON.parse(readFileSync(journalPath, "utf8"));
 
 const client = new pg.Client({
   connectionString: url,
-  ssl: url.includes("supabase") ? { rejectUnauthorized: false } : undefined,
 });
 
 function readSql(tag) {

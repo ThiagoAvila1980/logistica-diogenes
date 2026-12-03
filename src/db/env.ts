@@ -35,7 +35,7 @@ function requireDatabaseUrl(): string {
   const url = process.env.DATABASE_URL?.trim();
   if (!url) {
     throw new Error(
-      "DATABASE_URL não configurada. Defina a connection string em .env.local (Supabase ou PostgreSQL local).",
+      "DATABASE_URL não configurada. Defina a connection string em .env.local.",
     );
   }
   return normalizePostgresConnectionUrl(url);
@@ -57,10 +57,6 @@ export function getDirectDatabaseUrl(): string {
   return requireDatabaseUrl();
 }
 
-export function isRemoteSupabaseUrl(url: string): boolean {
-  return url.includes("supabase.com") || url.includes("supabase.co");
-}
-
-export function isSupabaseConfigured(): boolean {
+export function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }

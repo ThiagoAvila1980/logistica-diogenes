@@ -38,7 +38,6 @@ async function main() {
   const url = getDirectUrl();
   const sql = postgres(url, {
     prepare: false,
-    ssl: url.includes("supabase") ? "require" : undefined,
     max: 1,
   });
 

@@ -11,37 +11,33 @@ npm run dev
 
 Abra [http://localhost:3000](http://localhost:3000) — redireciona para `/dashboard`.
 
-Sem Supabase configurado, o app usa **dados mock** em memória. Com `DATABASE_URL` apontando para o Supabase, persiste no banco remoto.
+O app persiste no Postgres definido em `DATABASE_URL` (VPS ou local).
 
-### Com Supabase
+### Com Postgres
 
-1. Crie um projeto em [supabase.com](https://supabase.com).
-2. Em **Project Settings → Database**, copie:
-   - **Connection string (Session pooler)** → `DATABASE_URL`
-   - **Connection string (Direct)** → `DIRECT_URL`
-3. Em **Project Settings → API**, copie URL e anon key (opcional por enquanto).
-4. Configure o ambiente:
+1. Suba um Postgres local ou use o do VPS.
+2. Configure o ambiente:
 
 ```bash
 cp .env.example .env.local
 # edite DATABASE_URL e DIRECT_URL
 ```
 
-5. Aplique migrations e seed:
+3. Aplique migrations e seed:
 
 ```bash
 npm run db:migrate
 npm run db:seed
 ```
 
-> **Importante:** use `DIRECT_URL` (porta 5432) para `db:migrate` e `db:seed`. O app em runtime usa `DATABASE_URL` (pooler, porta 6543).
+> **Importante:** use `DIRECT_URL` para `db:migrate` e `db:seed`. O app em runtime usa `DATABASE_URL`.
 
 ## Artefatos principais
 
 | Arquivo | Descrição |
 |---------|-----------|
 | `src/db/schema.ts` | Schema Drizzle completo (relations + indexes) |
-| `src/db/env.ts` | URLs Supabase (`DATABASE_URL` + `DIRECT_URL`) |
+| `src/db/env.ts` | URLs do Postgres (`DATABASE_URL` + `DIRECT_URL`) |
 | `src/lib/workflow/status-machine.ts` | Grafo de transições + guards de negócio |
 | `src/actions/service-order.ts` | Server Action de transição com validação |
 | `src/components/workflow/status-wizard.tsx` | Wizard visual (shadcn + Lucide) |

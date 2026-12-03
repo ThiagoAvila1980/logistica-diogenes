@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aplica migration 0004 (índices de performance) no Supabase.
+ * Aplica migration 0004 (índices de performance) no Postgres.
  * Uso: npm run db:indexes
  */
 import pg from "pg";
@@ -25,7 +25,6 @@ const statements = raw
 
 const client = new pg.Client({
   connectionString: url,
-  ssl: url.includes("supabase") ? { rejectUnauthorized: false } : undefined,
 });
 
 await client.connect();

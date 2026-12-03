@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aplica migration 0010 (users.role → users.roles[]) no Supabase.
+ * Aplica migration 0010 (users.role → users.roles[]) no Postgres.
  * Uso: npm run db:migrate-roles
  */
 import pg from "pg";
@@ -28,7 +28,6 @@ const statements = raw
 
 const client = new pg.Client({
   connectionString: url,
-  ssl: url.includes("supabase") ? { rejectUnauthorized: false } : undefined,
 });
 
 await client.connect();

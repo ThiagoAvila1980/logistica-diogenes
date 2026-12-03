@@ -85,9 +85,7 @@ escopo justificada na §3).
     action sem fila.
 11. **Sem página de fallback offline** (`fallbacks` do Serwist não configurado):
     navegação fria offline para rota não cacheada → erro do navegador.
-12. **Mídia**: fotos exibidas via signed URLs do Supabase (expiram → a chave de cache
-    do SW muda a cada assinatura; cache de runtime de imagem é inútil a médio prazo).
-    Sem prefetch das fotos das OS atribuídas.
+12. **Mídia**: fotos servidas por URL pública (disco local ou R2). Sem prefetch das fotos das OS atribuídas.
 13. **Auth/multiusuário**: IndexedDB é por origem, não por usuário — troca de login no
     mesmo aparelho vê/enfileira dados do usuário anterior. Sync não trata 401
     (sessão expirada com pendências na fila).
