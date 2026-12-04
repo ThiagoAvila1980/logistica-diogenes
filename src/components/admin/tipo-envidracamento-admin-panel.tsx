@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { CatalogImageUpload } from "@/components/ui/catalog-image-upload";
 import { ResolvedImage } from "@/components/ui/resolved-image";
+import { Select } from "@/components/ui/select";
 import { formatReais, reaisInputValue } from "@/lib/servicos/form";
 
 type TipoEnvidracamentoAdminPanelProps = {
@@ -46,10 +47,26 @@ function CommissionFields({
   pending: boolean;
   item?: LookupAdminRow;
 }) {
+  const [cobranca, setCobranca] = useState<"peca" | "folha">(item?.cobranca ?? "peca");
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-valor`}>Valor por peça (R$)</Label>
+        <Label htmlFor={`${idPrefix}-cobranca`}>Cobrança</Label>
+        <Select
+          id={`${idPrefix}-cobranca`}
+          name="cobranca"
+          value={cobranca}
+          onChange={(event) => setCobranca(event.target.value === "folha" ? "folha" : "peca")}
+          disabled={pending}
+        >
+          <option value="peca">Por peça (vão)</option>
+          <option value="folha">Por folha</option>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor={`${idPrefix}-valor`}>
+          {cobranca === "folha" ? "Valor por folha (R$)" : "Valor por peça (R$)"}
+        </Label>
         <Input
           id={`${idPrefix}-valor`}
           name="valorPeca"
@@ -59,6 +76,19 @@ function CommissionFields({
           disabled={pending}
         />
       </div>
+      {cobranca === "folha" ? (
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-valorFolhaAlta`}>Valor da folha alta, 2600 (R$)</Label>
+          <Input
+            id={`${idPrefix}-valorFolhaAlta`}
+            name="valorFolhaAlta"
+            inputMode="decimal"
+            defaultValue={reaisInputValue(item?.valorFolhaAlta)}
+            placeholder="Vazio se não tem altura"
+            disabled={pending}
+          />
+        </div>
+      ) : null}
       <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-tempo`}>Tempo</Label>
         <Input
@@ -70,14 +100,32 @@ function CommissionFields({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-meta`}>Meta</Label>
-        <Input
-          id={`${idPrefix}-meta`}
-          name="meta"
-          defaultValue={item?.meta ?? ""}
-          placeholder="4 por dia"
-          disabled={pending}
-        />
+        <Label htmlFor={`${idPrefix}-metaQuantidade`}>
+          {cobranca === "folha" ? "Meta (folhas)" : "Meta (quantidade)"}
+        </Label>
+        <div className="flex gap-2">
+          <Input
+            id={`${idPrefix}-metaQuantidade`}
+            name="metaQuantidade"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={999}
+            defaultValue={item?.metaQuantidade ?? ""}
+            placeholder="4"
+            className="w-24"
+            disabled={pending}
+          />
+          <Select
+            aria-label="Janela da meta"
+            name="metaPor"
+            defaultValue={item?.metaPor ?? "dia"}
+            disabled={pending}
+          >
+            <option value="dia">por dia</option>
+            <option value="periodo">por período (manhã/tarde)</option>
+          </Select>
+        </div>
       </div>
       <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-bonus`}>Bônus (R$)</Label>
@@ -96,7 +144,12 @@ function CommissionFields({
 
 function commissionSummary(item: LookupAdminRow): string {
   const parts = [
-    item.valorPeca ? formatReais(item.valorPeca) : null,
+    item.valorPeca
+      ? `${formatReais(item.valorPeca)}${item.cobranca === "folha" ? " por folha" : ""}`
+      : null,
+    item.cobranca === "folha" && item.valorFolhaAlta
+      ? `${formatReais(item.valorFolhaAlta)} na folha 2600`
+      : null,
     item.tempo,
     item.meta,
     item.bonus ? `bônus ${formatReais(item.bonus)}` : null,

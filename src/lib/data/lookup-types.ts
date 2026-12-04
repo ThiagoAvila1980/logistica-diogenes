@@ -7,8 +7,14 @@ export type LookupOption = {
   dificuldade?: number;
   /** Comissão da peça. Ausente em caches antigos do tipo. */
   valorPeca?: string | null;
+  /** "folha" quando o valor é por folha (sacada, Porta Max). */
+  cobranca?: "peca" | "folha";
+  /** Valor da folha alta (2600). */
+  valorFolhaAlta?: string | null;
   tempo?: string | null;
   meta?: string | null;
+  metaQuantidade?: number | null;
+  metaPor?: "dia" | "periodo" | null;
   bonus?: string | null;
 };
 
@@ -18,6 +24,8 @@ export type ServicoVaoCatalogo = {
   valor: string;
   tempo?: string | null;
   meta?: string | null;
+  metaQuantidade?: number | null;
+  metaPor?: "dia" | "periodo" | null;
   bonus?: string | null;
 };
 

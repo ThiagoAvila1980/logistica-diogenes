@@ -15,10 +15,11 @@ import {
   setVaoServicoQuantidade,
 } from "@/lib/measurement/vao-servicos";
 import type { MeasurementLineItem } from "@/lib/workflow/schemas";
+import { tipoCobraPorFolha, tipoTemFolhaAlta } from "@/lib/comissao/peca";
 
 type ItemSpecValues = Pick<
   MeasurementLineItem,
-  "idCor" | "idTipoVidro" | "idTipoEnvidracamento" | "servicos"
+  "idCor" | "idTipoVidro" | "idTipoEnvidracamento" | "servicos" | "folhas" | "alturaFolha"
 >;
 
 type MeasurementItemSpecFieldsProps = {
@@ -39,6 +40,11 @@ export function MeasurementItemSpecFields({
   const servicos = values.servicos ?? [];
   const catalogo = lookups.servicosVao ?? [];
   const mostrarServicos = catalogo.length > 0 || servicos.length > 0;
+  const tipo = lookups.tipoEnvidracamento.find(
+    (option) => option.id === values.idTipoEnvidracamento,
+  );
+  const porFolha = tipoCobraPorFolha(tipo);
+  const comAltura = tipoTemFolhaAlta(tipo);
 
   return (
     <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3">
@@ -110,6 +116,55 @@ export function MeasurementItemSpecFields({
           ))}
         </Select>
       </div>
+
+      {porFolha && (
+        <div className="space-y-2">
+          <Label htmlFor={`folhas-${itemId}`}>Folhas</Label>
+          <Input
+            id={`folhas-${itemId}`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={200}
+            required
+            aria-invalid={!values.folhas}
+            value={values.folhas ?? ""}
+            disabled={disabled}
+            className="h-12 text-base"
+            onChange={(e) => {
+              const folhas = Number(e.target.value);
+              onChange({
+                ...values,
+                folhas: Number.isInteger(folhas) && folhas >= 1 ? Math.min(200, folhas) : undefined,
+              });
+            }}
+          />
+          {!values.folhas ? (
+            <p className="text-sm text-destructive">Informe o número de folhas.</p>
+          ) : null}
+        </div>
+      )}
+
+      {comAltura && (
+        <div className="space-y-2">
+          <Label htmlFor={`altura-folha-${itemId}`}>Altura da folha</Label>
+          <Select
+            id={`altura-folha-${itemId}`}
+            value={values.alturaFolha ?? "1700"}
+            disabled={disabled}
+            className="h-12 text-base"
+            onChange={(e) =>
+              onChange({
+                ...values,
+                alturaFolha: e.target.value === "2600" ? "2600" : "1700",
+              })
+            }
+          >
+            <option value="1700">1700</option>
+            <option value="2600">2600</option>
+          </Select>
+        </div>
+      )}
 
       {mostrarServicos && (
         <div className="col-span-2 space-y-2 md:col-span-3">

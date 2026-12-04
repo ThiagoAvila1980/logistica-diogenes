@@ -18,6 +18,7 @@ import { getDb } from "@/db";
 import { recordAuditEvent } from "@/lib/audit/record-audit-event";
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
 import { parseOptionalReais } from "@/lib/servicos/form";
+import { parseMetaForm } from "@/lib/comissao/meta";
 
 export type LookupEntity = "cores" | "tipo_vidro" | "tipo_envidracamento" | "ambientes";
 
@@ -51,8 +52,12 @@ const ENTITY_CONFIG: Record<
       imagemUrl?: string | null;
       dificuldade?: number;
       valorPeca?: string | null;
+      cobranca?: "peca" | "folha";
+      valorFolhaAlta?: string | null;
       tempo?: string | null;
       meta?: string | null;
+      metaQuantidade?: number | null;
+      metaPor?: "dia" | "periodo" | null;
       bonus?: string | null;
     }, tx?: AnyDb) => Promise<string>;
     deleteDb: (id: string, tx?: AnyDb) => Promise<void>;
@@ -275,8 +280,12 @@ export async function saveTipoEnvidracamento(
 
   const tempo = optionalCatalogText(formData.get("tempo"), "Tempo");
   if (!tempo.ok) return { success: false, message: tempo.message };
-  const meta = optionalCatalogText(formData.get("meta"), "Meta");
+  const meta = parseMetaForm(formData.get("metaQuantidade"), formData.get("metaPor"));
   if (!meta.ok) return { success: false, message: meta.message };
+
+  const cobranca = formData.get("cobranca") === "folha" ? "folha" : "peca";
+  const valorFolhaAlta = parseOptionalReais(formData.get("valorFolhaAlta"), "o valor da folha alta");
+  if (!valorFolhaAlta.ok) return { success: false, message: valorFolhaAlta.message };
 
   const { id, descricao, dificuldade } = parsed.data;
   const config = ENTITY_CONFIG.tipo_envidracamento;
@@ -324,8 +333,12 @@ export async function saveTipoEnvidracamento(
         imagemUrl,
         dificuldade,
         valorPeca: valor.value,
+        cobranca,
+        valorFolhaAlta: cobranca === "folha" ? valorFolhaAlta.value : null,
         tempo: tempo.value,
-        meta: meta.value,
+        meta: meta.meta,
+        metaQuantidade: meta.metaQuantidade,
+        metaPor: meta.metaPor,
         bonus: bonus.value,
       }, tx);
 

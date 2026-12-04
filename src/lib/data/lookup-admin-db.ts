@@ -9,8 +9,12 @@ export type LookupAdminRow = {
   imagemUrl?: string | null;
   dificuldade?: number;
   valorPeca?: string | null;
+  cobranca?: "peca" | "folha";
+  valorFolhaAlta?: string | null;
   tempo?: string | null;
   meta?: string | null;
+  metaQuantidade?: number | null;
+  metaPor?: "dia" | "periodo" | null;
   bonus?: string | null;
 };
 
@@ -145,8 +149,12 @@ export async function listTipoEnvidracamentoAdminDb(): Promise<LookupAdminRow[]>
       imagemUrl: tipoEnvidracamento.imagemUrl,
       dificuldade: tipoEnvidracamento.dificuldade,
       valorPeca: tipoEnvidracamento.valorPeca,
+      cobranca: tipoEnvidracamento.cobranca,
+      valorFolhaAlta: tipoEnvidracamento.valorFolhaAlta,
       tempo: tipoEnvidracamento.tempo,
       meta: tipoEnvidracamento.meta,
+      metaQuantidade: tipoEnvidracamento.metaQuantidade,
+      metaPor: tipoEnvidracamento.metaPor,
       bonus: tipoEnvidracamento.bonus,
       usageCount: sql<number>`(
         select count(*)::int
@@ -164,8 +172,12 @@ export async function listTipoEnvidracamentoAdminDb(): Promise<LookupAdminRow[]>
     imagemUrl: r.imagemUrl,
     dificuldade: r.dificuldade,
     valorPeca: r.valorPeca,
+    cobranca: r.cobranca,
+    valorFolhaAlta: r.valorFolhaAlta,
     tempo: r.tempo,
     meta: r.meta,
+    metaQuantidade: r.metaQuantidade,
+    metaPor: r.metaPor,
     bonus: r.bonus,
     usageCount: r.usageCount,
   }));
@@ -201,8 +213,12 @@ export async function upsertTipoEnvidracamentoDb(data: {
   imagemUrl?: string | null;
   dificuldade?: number;
   valorPeca?: string | null;
+  cobranca?: "peca" | "folha";
+  valorFolhaAlta?: string | null;
   tempo?: string | null;
   meta?: string | null;
+  metaQuantidade?: number | null;
+  metaPor?: "dia" | "periodo" | null;
   bonus?: string | null;
 }, tx?: AnyDb): Promise<string> {
   const db = tx ?? getDb();
@@ -211,8 +227,12 @@ export async function upsertTipoEnvidracamentoDb(data: {
   const dificuldade = data.dificuldade ?? 1;
   const comissao = {
     valorPeca: data.valorPeca ?? null,
+    cobranca: data.cobranca ?? "peca",
+    valorFolhaAlta: data.valorFolhaAlta ?? null,
     tempo: data.tempo ?? null,
     meta: data.meta ?? null,
+    metaQuantidade: data.metaQuantidade ?? null,
+    metaPor: data.metaPor ?? null,
     bonus: data.bonus ?? null,
   };
   if (data.id) {

@@ -64,6 +64,13 @@
       "when": 1794855208908,
       "tag": "0008_comissao_dia",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796387333845,
+      "tag": "0009_comissao_aprovacao",
+      "breakpoints": true
     }
   ]
 }

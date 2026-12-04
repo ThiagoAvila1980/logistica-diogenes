@@ -206,7 +206,9 @@ export function MeasurementItemCard({
           {item.comissaoPeca?.valor ? (
             <p className="tabular-nums text-foreground">
               {formatReais(item.comissaoPeca.valor)}
-              {item.comissaoPeca.porFolha ? " por folha" : " por peça"}
+              {item.comissaoPeca.porFolha
+                ? ` por folha${item.folhas ? ` × ${item.folhas}` : ""}${item.alturaFolha ? ` · ${item.alturaFolha}` : ""}`
+                : " por peça"}
             </p>
           ) : null}
           {item.observacao?.trim() ? (
@@ -258,6 +260,8 @@ export function MeasurementItemCard({
                 idTipoVidro: item.idTipoVidro ?? null,
                 idTipoEnvidracamento: item.idTipoEnvidracamento ?? null,
                 servicos: item.servicos,
+                folhas: item.folhas,
+                alturaFolha: item.alturaFolha,
               }}
               disabled={disabled}
               onChange={(specValues) =>

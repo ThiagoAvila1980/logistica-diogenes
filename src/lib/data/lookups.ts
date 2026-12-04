@@ -25,8 +25,12 @@ export async function listMeasurementLookups(): Promise<MeasurementLookups> {
         imagemUrl: tipoEnvidracamento.imagemUrl,
         dificuldade: tipoEnvidracamento.dificuldade,
         valorPeca: tipoEnvidracamento.valorPeca,
+        cobranca: tipoEnvidracamento.cobranca,
+        valorFolhaAlta: tipoEnvidracamento.valorFolhaAlta,
         tempo: tipoEnvidracamento.tempo,
         meta: tipoEnvidracamento.meta,
+        metaQuantidade: tipoEnvidracamento.metaQuantidade,
+        metaPor: tipoEnvidracamento.metaPor,
         bonus: tipoEnvidracamento.bonus,
       })
       .from(tipoEnvidracamento)
@@ -42,6 +46,8 @@ export async function listMeasurementLookups(): Promise<MeasurementLookups> {
         valor: servicos.valor,
         tempo: servicos.tempo,
         meta: servicos.meta,
+        metaQuantidade: servicos.metaQuantidade,
+        metaPor: servicos.metaPor,
         bonus: servicos.bonus,
       })
       .from(servicos)
@@ -58,8 +64,12 @@ export async function listMeasurementLookups(): Promise<MeasurementLookups> {
       imagemUrl: r.imagemUrl,
       dificuldade: r.dificuldade,
       valorPeca: r.valorPeca,
+      cobranca: r.cobranca,
+      valorFolhaAlta: r.valorFolhaAlta,
       tempo: r.tempo,
       meta: r.meta,
+      metaQuantidade: r.metaQuantidade,
+      metaPor: r.metaPor,
       bonus: r.bonus,
     })),
     ambientes: ambienteRows.map((r) => ({ id: r.id, descricao: r.descricao })),
@@ -69,6 +79,8 @@ export async function listMeasurementLookups(): Promise<MeasurementLookups> {
       valor: r.valor,
       tempo: r.tempo,
       meta: r.meta,
+      metaQuantidade: r.metaQuantidade,
+      metaPor: r.metaPor,
       bonus: r.bonus,
     })),
   };

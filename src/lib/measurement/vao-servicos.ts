@@ -36,6 +36,8 @@ export function addVaoServico(
       valor: option.valor,
       tempo: option.tempo ?? null,
       meta: option.meta ?? null,
+      metaQuantidade: option.metaQuantidade ?? null,
+      metaPor: option.metaPor ?? null,
       bonus: option.bonus ?? null,
     },
   ];

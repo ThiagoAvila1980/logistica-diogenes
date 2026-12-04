@@ -1,7 +1,7 @@
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { servicos } from "@/db/schema";
-import type { ServicoEscopo } from "@/db/schema";
+import type { MetaPor, ServicoCalculo, ServicoEscopo } from "@/db/schema";
 
 export type ServicoRow = {
   id: string;
@@ -9,8 +9,13 @@ export type ServicoRow = {
   valor: string;
   tempo: string | null;
   meta: string | null;
+  metaQuantidade: number | null;
+  metaPor: MetaPor | null;
   bonus: string | null;
   escopo: ServicoEscopo;
+  calculo: ServicoCalculo;
+  adicional: string | null;
+  horasIncluidas: number | null;
 };
 
 type ServicoDb = Pick<
@@ -27,8 +32,13 @@ export async function listServicosDb(): Promise<ServicoRow[]> {
       valor: servicos.valor,
       tempo: servicos.tempo,
       meta: servicos.meta,
+      metaQuantidade: servicos.metaQuantidade,
+      metaPor: servicos.metaPor,
       bonus: servicos.bonus,
       escopo: servicos.escopo,
+      calculo: servicos.calculo,
+      adicional: servicos.adicional,
+      horasIncluidas: servicos.horasIncluidas,
     })
     .from(servicos)
     .orderBy(asc(servicos.escopo), asc(servicos.descricao));
@@ -62,8 +72,13 @@ export async function upsertServicoDb(
     valor: data.valor,
     tempo: data.tempo,
     meta: data.meta,
+    metaQuantidade: data.metaQuantidade,
+    metaPor: data.metaPor,
     bonus: data.bonus,
     escopo: data.escopo,
+    calculo: data.calculo,
+    adicional: data.adicional,
+    horasIncluidas: data.horasIncluidas,
     updatedAt: new Date(),
   };
 

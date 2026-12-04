@@ -91,6 +91,14 @@ export type ItemInstallationStepPhotos = z.infer<
   typeof itemInstallationStepPhotosSchema
 >;
 
+/** Janela da meta: o dia inteiro ou cada período (manhã e tarde). */
+export const metaPorSchema = z.enum(["dia", "periodo"]);
+
+/** Altura de referência da folha (sacada): 1700 paga o valor base, 2600 o valor alto. */
+export const alturaFolhaSchema = z.enum(["1700", "2600"]);
+
+export type AlturaFolha = z.infer<typeof alturaFolhaSchema>;
+
 /** Serviço do catálogo lançado no vão, com o preço da hora da medição. */
 export const vaoServicoSchema = z.object({
   servicoId: z.string().uuid(),
@@ -100,7 +108,9 @@ export const vaoServicoSchema = z.object({
   tempo: z.string().max(64).nullish(),
   meta: z.string().max(64).nullish(),
   bonus: z.string().regex(/^\d+(\.\d{1,2})?$/).nullish(),
-  /** false tira o serviço da comissão. Ausente conta como feito. */
+  metaQuantidade: z.number().int().positive().nullish(),
+  metaPor: metaPorSchema.nullish(),
+  /** true quando o instalador confirmou. Só o confirmado entra na comissão. */
   executado: z.boolean().optional(),
 });
 
@@ -157,6 +167,9 @@ export const comissaoPecaSchema = z.object({
   tempo: z.string().max(64).nullish(),
   meta: z.string().max(64).nullish(),
   bonus: z.string().regex(/^\d+(\.\d{1,2})?$/).nullish(),
+  metaQuantidade: z.number().int().positive().nullish(),
+  metaPor: metaPorSchema.nullish(),
+  /** true quando o valor é por folha (sacada, Porta Max): a quantidade vem de item.folhas. */
   porFolha: z.boolean().optional(),
 });
 
@@ -209,6 +222,10 @@ export const measurementLineItemSchema = z.object({
   servicos: z.array(vaoServicoSchema).max(20).optional(),
   /** Preço da peça na hora da medição. Edição posterior do catálogo não reescreve. */
   comissaoPeca: comissaoPecaSchema.optional(),
+  /** Número de folhas, nos tipos cobrados por folha. */
+  folhas: z.coerce.number().int().min(1).max(200).optional(),
+  /** Altura de referência da folha, nos tipos com valor de folha alta. */
+  alturaFolha: alturaFolhaSchema.optional(),
 });
 
 export const measurementItemsSchema = z

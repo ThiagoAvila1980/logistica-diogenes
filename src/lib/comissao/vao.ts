@@ -28,20 +28,29 @@ export function vaoContaNoDia(
   return diaPagamentoVao(progress) === dia;
 }
 
+/** Quantidade paga da peça: folhas nos tipos por folha, vãos nos demais. */
+export function quantidadePeca(
+  item: Pick<MeasurementLineItem, "qty" | "folhas" | "comissaoPeca">,
+): number {
+  if (item.comissaoPeca?.porFolha) return item.folhas ?? 0;
+  return item.qty;
+}
+
 export function origensDoVao(
-  item: Pick<MeasurementLineItem, "qty" | "comissaoPeca" | "servicos">,
+  item: Pick<MeasurementLineItem, "qty" | "folhas" | "comissaoPeca" | "servicos">,
   detalhe?: string,
 ): { pecas: ComissaoOrigem[]; servicos: ComissaoOrigem[] } {
   const pecas: ComissaoOrigem[] = [];
   const peca = item.comissaoPeca;
-  if (peca) {
+  const qtdPeca = quantidadePeca(item);
+  if (peca && qtdPeca > 0) {
     pecas.push({
       descricao: peca.descricao,
       detalhe,
       valor: peca.valor ?? null,
       bonus: peca.bonus ?? null,
       meta: peca.meta ?? null,
-      quantidade: item.qty,
+      quantidade: qtdPeca,
       porFolha: peca.porFolha,
     });
   }

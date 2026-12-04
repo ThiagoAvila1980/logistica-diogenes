@@ -5,7 +5,8 @@ const base = {
   descricao: "Mola",
   valor: "50,00",
   tempo: "2,5 h",
-  meta: "",
+  metaQuantidade: "",
+  metaPor: "dia",
   bonus: "",
   escopo: "vao",
 };
@@ -49,26 +50,55 @@ describe("parseServicoForm", () => {
       valor: "50.00",
       tempo: "2,5 h",
       meta: null,
+      metaQuantidade: null,
+      metaPor: null,
       bonus: null,
       escopo: "vao",
+      calculo: "unidade",
+      adicional: null,
+      horasIncluidas: null,
     });
   });
 
-  it("grava bônus e escopo avulso", () => {
+  it("grava a meta como quantidade e janela", () => {
+    const result = parseServicoForm({ ...base, metaQuantidade: "4", metaPor: "periodo", bonus: "5" });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data).toMatchObject({
+      metaQuantidade: 4,
+      metaPor: "periodo",
+      meta: "4 por período",
+    });
+    expect(parseServicoForm({ ...base, metaQuantidade: "quatro" }).ok).toBe(false);
+  });
+
+  it("grava avulso com valor base e adicional por peça", () => {
     const result = parseServicoForm({
       ...base,
       descricao: "Corrida + vidro",
       valor: "25",
       tempo: "",
-      meta: "por peça",
-      bonus: "5,00",
       escopo: "avulso",
+      calculo: "base_mais_unidade",
+      adicional: "5,00",
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.bonus).toBe("5.00");
+    expect(result.data.calculo).toBe("base_mais_unidade");
+    expect(result.data.adicional).toBe("5.00");
     expect(result.data.escopo).toBe("avulso");
     expect(result.data.tempo).toBeNull();
+  });
+
+  it("assistência por hora exige adicional e horas incluídas", () => {
+    const assistencia = { ...base, escopo: "avulso", calculo: "base_mais_hora", adicional: "10" };
+    expect(parseServicoForm({ ...assistencia, horasIncluidas: "2" }).ok).toBe(true);
+    expect(parseServicoForm({ ...assistencia, horasIncluidas: "" }).ok).toBe(false);
+    expect(parseServicoForm({ ...assistencia, adicional: "", horasIncluidas: "2" }).ok).toBe(false);
+  });
+
+  it("serviço no vão só aceita cálculo por unidade", () => {
+    expect(parseServicoForm({ ...base, calculo: "base_mais_unidade", adicional: "5" }).ok).toBe(false);
   });
 
   it("exige descrição, valor e escopo", () => {

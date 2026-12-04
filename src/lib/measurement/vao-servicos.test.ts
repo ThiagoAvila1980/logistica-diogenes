@@ -25,6 +25,8 @@ describe("addVaoServico", () => {
         valor: "50.00",
         tempo: "2,5 h",
         meta: null,
+        metaQuantidade: null,
+        metaPor: null,
         bonus: null,
       },
     ]);

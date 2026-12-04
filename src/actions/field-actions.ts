@@ -11,6 +11,13 @@ import { notifyMedidorsOnMeasurementCreated } from "@/lib/notifications/notify-m
 import { parseBrDate } from "@/lib/date-format";
 import { aggregateMeasurementPhotos } from "@/lib/measurement/item-photos";
 import { sortMeasurementItemsOldestFirst } from "@/lib/measurement/item-order";
+import { getVaoNumber } from "@/lib/measurement/vao-item-subtitle";
+import { listMeasurementLookups } from "@/lib/data/lookups";
+import {
+  applyComissaoPeca,
+  applyServicosCatalogo,
+  vaoSemFolhas,
+} from "@/lib/comissao/peca";
 import { persistMeasurementDrawings } from "@/lib/upload/save-base64-image";
 import { parsePdfFileField } from "@/lib/upload/pdf-file-field";
 import { getOrderDisplayNumber } from "@/lib/order-display";
@@ -624,7 +631,27 @@ export async function saveFieldMeasurement(
       ? ORCAMENTO_MEASUREMENT_TYPE
       : FINAL_MEASUREMENT_TYPE;
   const { osId, notes, clientUpdatedAt, deviceId } = parsed.data;
-  const items = sortMeasurementItemsOldestFirst(itemsParsed.data);
+  // Preço da comissão vem do catálogo, nunca do navegador. Vãos já enviados
+  // ao corte são preservados pelo merge mais abaixo com a versão do servidor.
+  const lookupsComissao = await listMeasurementLookups();
+  const ordenados = sortMeasurementItemsOldestFirst(itemsParsed.data);
+  const semFolhas = ordenados.findIndex(
+    (item) =>
+      item.sentToCutting !== true &&
+      vaoSemFolhas(item, lookupsComissao.tipoEnvidracamento),
+  );
+  if (semFolhas >= 0) {
+    return {
+      success: false,
+      message: `Informe o número de folhas do Vão ${getVaoNumber(ordenados[semFolhas], semFolhas)}.`,
+    };
+  }
+  const items = ordenados.map((item) =>
+    applyServicosCatalogo(
+      applyComissaoPeca(item, lookupsComissao.tipoEnvidracamento),
+      lookupsComissao.servicosVao ?? [],
+    ),
+  );
   const priorityField = parsePriorityField(formData);
 
   const { getServiceOrderById } = await import("@/lib/data/orders");

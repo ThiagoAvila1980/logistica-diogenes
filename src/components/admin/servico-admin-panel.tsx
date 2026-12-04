@@ -13,9 +13,11 @@ import type { ServicoRow } from "@/lib/data/servicos-db";
 import {
   formatReais,
   reaisInputValue,
+  SERVICO_CALCULO_LABEL,
+  SERVICO_CALCULOS,
   SERVICO_ESCOPO_LABEL,
 } from "@/lib/servicos/form";
-import type { ServicoEscopo } from "@/db/schema";
+import type { ServicoCalculo, ServicoEscopo } from "@/db/schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,6 +47,7 @@ function ServicoFields({
   pending: boolean;
   servico?: ServicoRow;
 }) {
+  const [calculo, setCalculo] = useState<ServicoCalculo>(servico?.calculo ?? "unidade");
   return (
     <>
       <div className="space-y-2 sm:col-span-2">
@@ -94,15 +97,79 @@ function ServicoFields({
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-meta`}>Meta</Label>
-        <Input
-          id={`${idPrefix}-meta`}
-          name="meta"
-          defaultValue={servico?.meta ?? ""}
-          placeholder="4 por dia"
-          disabled={pending}
-        />
+        <Label htmlFor={`${idPrefix}-metaQuantidade`}>Meta (quantidade)</Label>
+        <div className="flex gap-2">
+          <Input
+            id={`${idPrefix}-metaQuantidade`}
+            name="metaQuantidade"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={999}
+            defaultValue={servico?.metaQuantidade ?? ""}
+            placeholder="4"
+            className="w-24"
+            disabled={pending}
+          />
+          <Select
+            aria-label="Janela da meta"
+            name="metaPor"
+            defaultValue={servico?.metaPor ?? "dia"}
+            disabled={pending}
+          >
+            <option value="dia">por dia</option>
+            <option value="periodo">por período (manhã/tarde)</option>
+          </Select>
+        </div>
       </div>
+      <div className="space-y-2 sm:col-span-2">
+        <Label htmlFor={`${idPrefix}-calculo`}>Como calcula</Label>
+        <Select
+          id={`${idPrefix}-calculo`}
+          name="calculo"
+          value={calculo}
+          onChange={(event) => setCalculo(event.target.value as ServicoCalculo)}
+          disabled={pending}
+        >
+          {SERVICO_CALCULOS.map((opcao) => (
+            <option key={opcao} value={opcao}>
+              {SERVICO_CALCULO_LABEL[opcao]}
+            </option>
+          ))}
+        </Select>
+      </div>
+      {calculo !== "unidade" ? (
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-adicional`}>
+            {calculo === "base_mais_hora" ? "Adicional por hora a mais (R$)" : "Adicional por peça (R$)"}
+          </Label>
+          <Input
+            id={`${idPrefix}-adicional`}
+            name="adicional"
+            inputMode="decimal"
+            defaultValue={reaisInputValue(servico?.adicional)}
+            placeholder={calculo === "base_mais_hora" ? "10,00" : "5,00"}
+            required
+            disabled={pending}
+          />
+        </div>
+      ) : null}
+      {calculo === "base_mais_hora" ? (
+        <div className="space-y-2">
+          <Label htmlFor={`${idPrefix}-horasIncluidas`}>Horas incluídas no valor</Label>
+          <Input
+            id={`${idPrefix}-horasIncluidas`}
+            name="horasIncluidas"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={24}
+            defaultValue={servico?.horasIncluidas ?? 2}
+            required
+            disabled={pending}
+          />
+        </div>
+      ) : null}
       <div className="space-y-2">
         <Label htmlFor={`${idPrefix}-bonus`}>Bônus (R$)</Label>
         <Input
@@ -121,6 +188,12 @@ function ServicoFields({
 function servicoDetalhe(servico: ServicoRow): string {
   const parts = [
     servico.tempo,
+    servico.calculo === "base_mais_unidade" && servico.adicional
+      ? `+ ${formatReais(servico.adicional)} por peça`
+      : null,
+    servico.calculo === "base_mais_hora" && servico.adicional
+      ? `${servico.horasIncluidas ?? 0} h incluídas, + ${formatReais(servico.adicional)} por hora a mais`
+      : null,
     servico.meta,
     servico.bonus ? `bônus ${formatReais(servico.bonus)}` : null,
   ].filter(Boolean);

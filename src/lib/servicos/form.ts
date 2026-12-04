@@ -1,6 +1,15 @@
-import type { ServicoEscopo } from "@/db/schema";
+import type { MetaPor, ServicoCalculo, ServicoEscopo } from "@/db/schema";
+import { parseMetaForm } from "@/lib/comissao/meta";
 
 export const SERVICO_ESCOPOS = ["vao", "avulso"] as const;
+
+export const SERVICO_CALCULOS = ["unidade", "base_mais_unidade", "base_mais_hora"] as const;
+
+export const SERVICO_CALCULO_LABEL: Record<ServicoCalculo, string> = {
+  unidade: "Valor × quantidade",
+  base_mais_unidade: "Valor + adicional por peça",
+  base_mais_hora: "Valor pelas horas incluídas + adicional por hora a mais",
+};
 
 export const SERVICO_ESCOPO_LABEL: Record<ServicoEscopo, string> = {
   vao: "No vão",
@@ -13,8 +22,13 @@ export type ServicoFormData = {
   valor: string;
   tempo: string | null;
   meta: string | null;
+  metaQuantidade: number | null;
+  metaPor: MetaPor | null;
   bonus: string | null;
   escopo: ServicoEscopo;
+  calculo: ServicoCalculo;
+  adicional: string | null;
+  horasIncluidas: number | null;
 };
 
 export type ServicoFormResult =
@@ -83,9 +97,13 @@ export function parseServicoForm(input: {
   descricao?: unknown;
   valor?: unknown;
   tempo?: unknown;
-  meta?: unknown;
+  metaQuantidade?: unknown;
+  metaPor?: unknown;
   bonus?: unknown;
   escopo?: unknown;
+  calculo?: unknown;
+  adicional?: unknown;
+  horasIncluidas?: unknown;
 }): ServicoFormResult {
   const descricao =
     typeof input.descricao === "string" ? input.descricao.trim() : "";
@@ -104,13 +122,12 @@ export function parseServicoForm(input: {
   }
 
   const tempo = emptyToNull(input.tempo);
-  const meta = emptyToNull(input.meta);
   if (tempo && tempo.length > 64) {
     return { ok: false, message: "Tempo muito longo" };
   }
-  if (meta && meta.length > 64) {
-    return { ok: false, message: "Meta muito longa" };
-  }
+
+  const meta = parseMetaForm(input.metaQuantidade, input.metaPor);
+  if (!meta.ok) return { ok: false, message: meta.message };
 
   const bonusRaw = emptyToNull(input.bonus);
   const bonus = bonusRaw ? parseReais(bonusRaw) : null;
@@ -123,11 +140,50 @@ export function parseServicoForm(input: {
     return { ok: false, message: "Escolha onde o serviço entra" };
   }
 
+  const calculoRaw = emptyToNull(input.calculo) ?? "unidade";
+  if (!(SERVICO_CALCULOS as readonly string[]).includes(calculoRaw)) {
+    return { ok: false, message: "Escolha como o valor é calculado" };
+  }
+  const calculo = calculoRaw as ServicoCalculo;
+  if (escopo === "vao" && calculo !== "unidade") {
+    return { ok: false, message: "Serviço no vão é cobrado por unidade" };
+  }
+
+  let adicional: string | null = null;
+  let horasIncluidas: number | null = null;
+  if (calculo !== "unidade") {
+    adicional = parseReais(typeof input.adicional === "string" ? input.adicional : "");
+    if (!adicional) {
+      return { ok: false, message: "Informe o adicional em reais" };
+    }
+  }
+  if (calculo === "base_mais_hora") {
+    const horasTexto = typeof input.horasIncluidas === "string" ? input.horasIncluidas.trim() : "";
+    const horas = Number(horasTexto);
+    if (!horasTexto || !Number.isInteger(horas) || horas < 0 || horas > 24) {
+      return { ok: false, message: "Informe as horas incluídas no valor" };
+    }
+    horasIncluidas = horas;
+  }
+
   const id =
     typeof input.id === "string" && input.id.length > 0 ? input.id : undefined;
 
   return {
     ok: true,
-    data: { id, descricao, valor, tempo, meta, bonus, escopo },
+    data: {
+      id,
+      descricao,
+      valor,
+      tempo,
+      meta: meta.meta,
+      metaQuantidade: meta.metaQuantidade,
+      metaPor: meta.metaPor,
+      bonus,
+      escopo,
+      calculo,
+      adicional,
+      horasIncluidas,
+    },
   };
 }

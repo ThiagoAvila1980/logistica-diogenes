@@ -94,6 +94,16 @@ export const tipoVidro = pgTable("tipo_vidro", {
   descricao: varchar("descricao", { length: 255 }).notNull(),
 });
 
+/** Como a peça é paga: por vão (quantidade) ou por folha (sacada, Porta Max). */
+export const cobrancaPeca = pgEnum("cobranca_peca", ["peca", "folha"]);
+
+export type CobrancaPeca = (typeof cobrancaPeca.enumValues)[number];
+
+/** Janela da meta: o dia inteiro ou cada período (manhã e tarde). */
+export const metaPor = pgEnum("meta_por", ["dia", "periodo"]);
+
+export type MetaPor = (typeof metaPor.enumValues)[number];
+
 export const tipoEnvidracamento = pgTable("tipo_envidracamento", {
   idTipoEnvidracamento: uuid("id_tipo_envidracamento")
     .defaultRandom()
@@ -102,12 +112,19 @@ export const tipoEnvidracamento = pgTable("tipo_envidracamento", {
   imagemUrl: varchar("imagem_url", { length: 2048 }),
   /** Multiplicador de pontuação por vão (ex.: box=1, sacada=3). */
   dificuldade: integer("dificuldade").notNull().default(1),
-  /** Valor da peça para comissão do instalador, em reais. */
+  /** Valor da peça (ou da folha) para comissão do instalador, em reais. */
   valorPeca: numeric("valor_peca", { precision: 12, scale: 2 }),
+  /** Peça paga por vão ou por folha. */
+  cobranca: cobrancaPeca("cobranca").notNull().default("peca"),
+  /** Valor da folha alta (2600). Vazio quando o tipo não tem altura de folha. */
+  valorFolhaAlta: numeric("valor_folha_alta", { precision: 12, scale: 2 }),
   /** Duração prevista, texto livre (ex.: "2 h", "1,5 h"). */
   tempo: varchar("tempo", { length: 64 }),
-  /** Meta para liberar o bônus (ex.: "4 por dia"). */
+  /** Texto da meta, mantido em sincronia com meta_quantidade/meta_por para exibição. */
   meta: varchar("meta", { length: 64 }),
+  /** Quantidade que fecha a meta. Vazio quando não há meta. */
+  metaQuantidade: integer("meta_quantidade"),
+  metaPor: metaPor("meta_por"),
   /** Bônus em reais quando a meta fecha. */
   bonus: numeric("bonus", { precision: 12, scale: 2 }),
 });
@@ -122,6 +139,20 @@ export const servicoEscopo = pgEnum("servico_escopo", ["vao", "avulso"]);
 
 export type ServicoEscopo = (typeof servicoEscopo.enumValues)[number];
 
+/**
+ * Como o valor do serviço é calculado:
+ * - unidade: valor × quantidade;
+ * - base_mais_unidade: valor + adicional × quantidade (corrida + vidro);
+ * - base_mais_hora: valor cobre as horas incluídas, cada hora a mais soma o adicional.
+ */
+export const servicoCalculo = pgEnum("servico_calculo", [
+  "unidade",
+  "base_mais_unidade",
+  "base_mais_hora",
+]);
+
+export type ServicoCalculo = (typeof servicoCalculo.enumValues)[number];
+
 /** Catálogo de comissão dos serviços que não são o tipo de envidraçamento. */
 export const servicos = pgTable(
   "servicos",
@@ -132,11 +163,18 @@ export const servicos = pgTable(
     valor: numeric("valor", { precision: 12, scale: 2 }).notNull(),
     /** Duração prevista, texto livre (ex.: "2 h", "1,5 h"). */
     tempo: varchar("tempo", { length: 64 }),
-    /** Meta para liberar o bônus (ex.: "4 por dia", "por peça"). */
+    /** Texto da meta, mantido em sincronia com meta_quantidade/meta_por para exibição. */
     meta: varchar("meta", { length: 64 }),
+    metaQuantidade: integer("meta_quantidade"),
+    metaPor: metaPor("meta_por"),
     /** Bônus em reais quando a meta fecha. Vazio quando o serviço não tem bônus. */
     bonus: numeric("bonus", { precision: 12, scale: 2 }),
     escopo: servicoEscopo("escopo").notNull(),
+    calculo: servicoCalculo("calculo").notNull().default("unidade"),
+    /** Por unidade (base_mais_unidade) ou por hora a mais (base_mais_hora). */
+    adicional: numeric("adicional", { precision: 12, scale: 2 }),
+    /** Horas cobertas pelo valor base (base_mais_hora). */
+    horasIncluidas: integer("horas_incluidas"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -210,11 +248,66 @@ export const lancamentosAvulsos = pgTable(
     tempo: varchar("tempo", { length: 64 }),
     meta: varchar("meta", { length: 64 }),
     bonus: numeric("bonus", { precision: 12, scale: 2 }),
+    calculo: servicoCalculo("calculo").notNull().default("unidade"),
+    adicional: numeric("adicional", { precision: 12, scale: 2 }),
+    horasIncluidas: integer("horas_incluidas"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
   },
   (t) => [index("idx_lancamentos_avulsos_user_data").on(t.userId, t.data)],
+);
+
+/** Aprovado: entra no saldo a pagar. Pago: já saiu num pagamento. */
+export const comissaoDiaStatus = pgEnum("comissao_dia_status", ["aprovado", "pago"]);
+
+export type ComissaoDiaStatus = (typeof comissaoDiaStatus.enumValues)[number];
+
+/** Pagamento de comissão: junta os dias aprovados do instalador. */
+export const comissaoPagamentos = pgTable(
+  "comissao_pagamentos",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull(),
+    pagoEm: timestamp("pago_em", { withTimezone: true }).defaultNow().notNull(),
+    pagoPor: uuid("pago_por").references(() => users.id, { onDelete: "set null" }),
+    observacao: varchar("observacao", { length: 500 }),
+  },
+  (t) => [index("idx_comissao_pagamentos_user").on(t.userId, t.pagoEm)],
+);
+
+export type ComissaoDiaLinha = { descricao: string; valor: number };
+export type ComissaoDiaAjuste = { descricao: string; valor: number };
+
+/** Dia do instalador aprovado pelo admin. Guarda a conta do momento e trava o dia. */
+export const comissaoDias = pgTable(
+  "comissao_dias",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    data: date("data", { mode: "string" }).notNull(),
+    linhas: jsonb("linhas").$type<ComissaoDiaLinha[]>().notNull(),
+    ajustes: jsonb("ajustes").$type<ComissaoDiaAjuste[]>().notNull().default([]),
+    total: numeric("total", { precision: 12, scale: 2 }).notNull(),
+    status: comissaoDiaStatus("status").notNull().default("aprovado"),
+    aprovadoPor: uuid("aprovado_por").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    aprovadoEm: timestamp("aprovado_em", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    pagamentoId: uuid("pagamento_id").references(() => comissaoPagamentos.id, {
+      onDelete: "restrict",
+    }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.data] }),
+    index("idx_comissao_dias_status").on(t.userId, t.status),
+  ],
 );
 
 export const measurements = pgTable(

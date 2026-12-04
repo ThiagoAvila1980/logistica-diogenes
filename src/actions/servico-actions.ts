@@ -42,9 +42,13 @@ export async function saveServico(
     descricao: formData.get("descricao"),
     valor: formData.get("valor"),
     tempo: formData.get("tempo"),
-    meta: formData.get("meta"),
+    metaQuantidade: formData.get("metaQuantidade"),
+    metaPor: formData.get("metaPor"),
     bonus: formData.get("bonus"),
     escopo: formData.get("escopo"),
+    calculo: formData.get("calculo"),
+    adicional: formData.get("adicional"),
+    horasIncluidas: formData.get("horasIncluidas"),
   });
 
   if (!parsed.ok) return { success: false, message: parsed.message };
