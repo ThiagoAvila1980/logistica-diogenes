@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Wallet } from "lucide-react";
 import { MeuDiaPanel } from "@/components/installation/meu-dia-panel";
 import { ComissaoAprovacao } from "@/components/installation/comissao-aprovacao";
+import { ComissaoFolhasPendentes } from "@/components/installation/comissao-folhas-pendentes";
 import { ComissaoSaldo } from "@/components/installation/comissao-saldo";
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { getSession } from "@/lib/auth/session";
@@ -12,6 +13,7 @@ import {
   carregarPagamentos,
   carregarSaldos,
 } from "@/lib/data/comissao";
+import { carregarVaosSemFolhas } from "@/lib/data/comissao-folhas";
 import { formatDiaCurto, hrefComDia, shiftIsoDate } from "@/lib/comissao/datas";
 import { getSaoPauloIsoDate, resolveAgendaDate } from "@/lib/installation/agenda";
 import { formatReais } from "@/lib/servicos/form";
@@ -33,10 +35,11 @@ export default async function ComissaoPage({
   const admin = hasRole(roles, "admin");
   const proprio = session?.userId;
 
-  const [comissao, saldos, diasEmAberto] = await Promise.all([
+  const [comissao, saldos, diasEmAberto, vaosSemFolhas] = await Promise.all([
     carregarComissaoDia(dia),
     carregarSaldos(gestor ? undefined : proprio),
     carregarDiasEmAberto(),
+    carregarVaosSemFolhas(),
   ]);
 
   const escolhido = gestor
@@ -47,6 +50,9 @@ export default async function ComissaoPage({
   const instalador = comissao.instaladores.find((item) => item.id === escolhido);
   const pagamentos = escolhido ? await carregarPagamentos(escolhido) : [];
   const instaladorParam = gestor ? escolhido : undefined;
+  const semFolhasNoDia = vaosSemFolhas.filter(
+    (vao) => vao.conclusao?.installerId === escolhido && vao.conclusao?.dia === dia,
+  ).length;
 
   return (
     <div className="space-y-4 mobile-form-offset lg:pb-0">
@@ -55,6 +61,8 @@ export default async function ComissaoPage({
         description="Fechamento do dia, aprovação do admin e saldo a pagar."
         icon={Wallet}
       />
+
+      {admin ? <ComissaoFolhasPendentes vaos={vaosSemFolhas} /> : null}
 
       {gestor ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -111,6 +119,16 @@ export default async function ComissaoPage({
             fechamento={diaInstalador.fechamento}
             canEdit={gestor || escolhido === proprio}
           />
+
+          {semFolhasNoDia > 0 && diaInstalador.status === "aberto" ? (
+            <p
+              role="alert"
+              className="rounded-lg border border-warning-border bg-warning-muted p-4 text-base text-warning-foreground"
+            >
+              {semFolhasNoDia === 1 ? "1 vão deste dia está" : `${semFolhasNoDia} vãos deste dia estão`}{" "}
+              sem número de folhas. A conta está incompleta até o admin informar.
+            </p>
+          ) : null}
 
           {admin ? (
             <ComissaoAprovacao

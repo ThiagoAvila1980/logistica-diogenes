@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = {
   COMISSAO_DIA_APROVADO: "comissao.dia_aprovado",
   COMISSAO_DIA_REABERTO: "comissao.dia_reaberto",
   COMISSAO_PAGAMENTO_REGISTRADO: "comissao.pagamento_registrado",
+  COMISSAO_FOLHAS_INFORMADAS: "comissao.folhas_informadas",
 
   FIELD_MEASUREMENT_CREATED: "field.measurement_created",
   FIELD_MEASUREMENT_SAVED: "field.measurement_saved",

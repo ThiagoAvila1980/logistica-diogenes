@@ -33,6 +33,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [AUDIT_ACTIONS.COMISSAO_DIA_APROVADO]: "Dia de comissão aprovado",
   [AUDIT_ACTIONS.COMISSAO_DIA_REABERTO]: "Dia de comissão reaberto",
   [AUDIT_ACTIONS.COMISSAO_PAGAMENTO_REGISTRADO]: "Pagamento de comissão registrado",
+  [AUDIT_ACTIONS.COMISSAO_FOLHAS_INFORMADAS]: "Folhas do vão informadas",
 
   [AUDIT_ACTIONS.FIELD_MEASUREMENT_CREATED]: "Medição criada",
   [AUDIT_ACTIONS.FIELD_MEASUREMENT_SAVED]: "Medição salva",

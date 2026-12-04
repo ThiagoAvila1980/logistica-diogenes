@@ -13,9 +13,11 @@ import {
   diaJaAprovado,
   servicoAvulsoPorId,
 } from "@/lib/data/comissao";
+import { gravarFolhasVao } from "@/lib/data/comissao-folhas";
 import { getDb } from "@/lib/db";
 import { getSaoPauloIsoDate, isAgendaIsoDate } from "@/lib/installation/agenda";
 import { revalidateOSRoutes } from "@/lib/revalidate";
+import { alturaFolhaSchema } from "@/lib/workflow/schemas";
 
 export type ComissaoActionResult =
   | { success: true }
@@ -369,6 +371,34 @@ export async function registrarPagamentoAction(
   });
 
   if (!resultado) return { success: false, message: "Nenhum dia aprovado para pagar." };
+
+  revalidateOSRoutes();
+  return { success: true };
+}
+
+const folhasSchema = z.object({
+  osId: z.string().uuid(),
+  itemId: z.string().min(1),
+  folhas: z.coerce.number().int().min(1).max(200),
+  alturaFolha: alturaFolhaSchema.optional(),
+});
+
+/** Admin preenche as folhas de um vão medido antes de a medição pedir esse dado. */
+export async function informarFolhasVaoAction(
+  raw: z.input<typeof folhasSchema>,
+): Promise<ComissaoActionResult> {
+  const parsed = folhasSchema.safeParse(raw);
+  if (!parsed.success) return { success: false, message: "Informe o número de folhas (1 a 200)." };
+
+  let session;
+  try {
+    session = await requireRole(["admin"]);
+  } catch {
+    return SEM_PERMISSAO;
+  }
+
+  const resultado = await gravarFolhasVao({ ...parsed.data, actorId: session.userId });
+  if (!resultado.ok) return { success: false, message: resultado.message };
 
   revalidateOSRoutes();
   return { success: true };
