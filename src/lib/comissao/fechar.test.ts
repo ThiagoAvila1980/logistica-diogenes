@@ -154,15 +154,10 @@ describe("fecharComissaoDia", () => {
 });
 
 describe("origensDoVao", () => {
-  it("deixa de fora o serviço marcado como não feito", () => {
+  it("só paga o serviço confirmado como feito", () => {
     const origens = origensDoVao({
       qty: 2,
-      comissaoPeca: {
-        descricao: "BOX F2",
-        valor: "26.00",
-        meta: "4 por dia",
-        bonus: "5.00",
-      },
+      comissaoPeca: { descricao: "BOX F2", valor: "26.00", bonus: "5.00" },
       servicos: [
         {
           servicoId: "11111111-1111-4111-8111-111111111111",
@@ -177,12 +172,34 @@ describe("origensDoVao", () => {
           valor: "50.00",
           quantidade: 1,
         },
+        {
+          servicoId: "33333333-3333-4333-8333-333333333333",
+          descricao: "Tubos 50/50 e 25/50",
+          valor: "30.00",
+          quantidade: 2,
+          executado: true,
+        },
       ],
     });
-    expect(origens.servicos.map((servico) => servico.descricao)).toEqual([
-      "Veneziana grande (Dom)",
-    ]);
+    expect(origens.servicos.map((servico) => servico.descricao)).toEqual(["Tubos 50/50 e 25/50"]);
     expect(origens.pecas[0]?.quantidade).toBe(2);
+  });
+
+  it("usa as folhas como quantidade quando a peça é por folha", () => {
+    const origens = origensDoVao({
+      qty: 1,
+      folhas: 12,
+      comissaoPeca: { descricao: "Sacada", valor: "40.00", porFolha: true },
+    });
+    expect(origens.pecas[0]?.quantidade).toBe(12);
+  });
+
+  it("não paga a peça por folha sem número de folhas", () => {
+    const origens = origensDoVao({
+      qty: 1,
+      comissaoPeca: { descricao: "Sacada", valor: "40.00", porFolha: true },
+    });
+    expect(origens.pecas).toEqual([]);
   });
 });
 

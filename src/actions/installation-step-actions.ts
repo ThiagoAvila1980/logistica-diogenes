@@ -28,6 +28,8 @@ import {
   osReopenOnVaoUnchecked,
 } from "@/lib/installation/os-conclusion";
 import { loadEspelhoTipoIds } from "@/lib/data/espelho-tipos";
+import { listMeasurementLookups } from "@/lib/data/lookups";
+import { applyComissaoPeca } from "@/lib/comissao/peca";
 import { installationStepApplies } from "@/lib/workflow/espelho-vao";
 
 export type UpdateInstallationStepResult =
@@ -338,6 +340,8 @@ export async function completeInstallationStepWithPhotosAction(
 const completeInstallationVaoSchema = z.object({
   osId: z.string().uuid(),
   itemId: z.string().min(1),
+  /** Serviços do vão que o instalador confirmou. Os demais ficam como não feitos. */
+  servicosExecutados: z.array(z.string().uuid()).max(20).optional(),
 });
 
 export async function completeInstallationVaoAction(
@@ -355,7 +359,7 @@ export async function completeInstallationVaoAction(
     return { success: false, message: "Sem permissão para esta ação" };
   }
 
-  const { osId, itemId } = parsed.data;
+  const { osId, itemId, servicosExecutados } = parsed.data;
 
   try {
     const order = await getServiceOrderById(osId);
@@ -363,6 +367,7 @@ export async function completeInstallationVaoAction(
 
     const db = getDb();
     const espelhoTipoIds = await loadEspelhoTipoIds();
+    const lookupsComissao = await listMeasurementLookups();
     const isLatePhase = isInstallationOrLater(order.status);
     let osConcludedAt: string | undefined;
 
@@ -401,12 +406,31 @@ export async function completeInstallationVaoAction(
         throw new WorkflowActionError("Este vão já foi concluído");
       }
 
+      // App em cache antigo não envia a confirmação: sem ela os serviços ficariam
+      // como não feitos e sem pagamento.
+      if ((item.servicos?.length ?? 0) > 0 && !servicosExecutados) {
+        throw new WorkflowActionError(
+          "Recarregue a página para confirmar os serviços do vão",
+        );
+      }
+
       const now = new Date();
+      const executados = servicosExecutados ? new Set(servicosExecutados) : null;
       const updatedItems = items.map((i) => {
         if (i.id !== itemId) return i;
         const prev = i.installationProgress ?? { estrutural: false, vidros: false, acabamento: false };
+        // OS medida antes da comissão: o preço entra agora, com o catálogo atual.
+        const comPreco = i.comissaoPeca
+          ? i
+          : applyComissaoPeca(i, lookupsComissao.tipoEnvidracamento);
         return {
-          ...i,
+          ...comPreco,
+          servicos: comPreco.servicos?.map((servico) => ({
+            ...servico,
+            executado: executados
+              ? executados.has(servico.servicoId)
+              : servico.executado === true,
+          })),
           installationProgress: {
             ...prev,
             concluido: true,

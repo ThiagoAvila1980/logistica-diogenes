@@ -57,7 +57,7 @@ export function origensDoVao(
 
   const servicos: ComissaoOrigem[] = [];
   for (const servico of item.servicos ?? []) {
-    if (servico.executado === false) continue;
+    if (servico.executado !== true) continue;
     servicos.push({
       descricao: servico.descricao,
       detalhe,

@@ -23,12 +23,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { completeInstallationVaoAction } from "@/actions/installation-step-actions";
-import { setServicoVaoExecutadoAction } from "@/actions/comissao-actions";
 import { InstallationStepPhotoButton } from "@/components/installation/installation-step-photo-button";
 import { StageProblemReport } from "@/components/workflow/stage-problem-report";
 import { DrawingPreview } from "@/components/production/drawing-preview";
 import { MeasurementDimensionsSummary } from "@/components/field/measurement-item-view";
-import type { MeasurementLineItem, InstallationDailyNote, VaoServico } from "@/lib/workflow/schemas";
+import type { MeasurementLineItem, InstallationDailyNote } from "@/lib/workflow/schemas";
+import { formatVaoServicoLabel } from "@/lib/measurement/vao-servicos";
 import { formatReais } from "@/lib/servicos/form";
 import type { MeasurementLookups } from "@/lib/data/lookup-types";
 import {
@@ -320,12 +320,12 @@ export function InstallationChecklist({
     itemId: string;
     vaoLabel: string;
     vaoSpec: string;
+    servicosExecutados: string[];
   } | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
+  /** Serviços confirmados nesta sessão, até a página recarregar os dados do servidor. */
+  const [executadosLocal, setExecutadosLocal] = useState<Record<string, string[]>>({});
   const [osConcludedAt, setOsConcludedAt] = useState<string | null>(concludedAt);
-  const [servicosByItem, setServicosByItem] = useState<Record<string, VaoServico[]>>(
-    () => Object.fromEntries(items.map((item) => [item.id, item.servicos ?? []])),
-  );
 
   const activeItems = items.filter((item) => !concludedIds.has(item.id));
   const concludedItems = items.filter((item) => concludedIds.has(item.id));
@@ -363,6 +363,7 @@ export function InstallationChecklist({
         result = await completeInstallationVaoAction({
           osId,
           itemId: pendingComplete.itemId,
+          servicosExecutados: pendingComplete.servicosExecutados,
         });
         break;
       } catch {
@@ -374,6 +375,10 @@ export function InstallationChecklist({
       setStepError("Falha de conexão. Verifique sua internet e tente novamente.");
     } else if (result.success) {
       setConcludedIds((prev) => new Set(prev).add(pendingComplete.itemId));
+      setExecutadosLocal((prev) => ({
+        ...prev,
+        [pendingComplete.itemId]: pendingComplete.servicosExecutados,
+      }));
       if (result.osConcludedAt) setOsConcludedAt(result.osConcludedAt);
       setPendingComplete(null);
     } else {
@@ -382,20 +387,25 @@ export function InstallationChecklist({
     setIsCompleting(false);
   }
 
-  async function toggleServico(itemId: string, servicoId: string, executado: boolean) {
-    const anterior = servicosByItem[itemId] ?? [];
-    setServicosByItem((atual) => ({
-      ...atual,
-      [itemId]: (atual[itemId] ?? []).map((servico) =>
-        servico.servicoId === servicoId ? { ...servico, executado } : servico,
-      ),
-    }));
-    const result = await setServicoVaoExecutadoAction({ osId, itemId, servicoId, executado });
-    if (!result.success) {
-      setServicosByItem((atual) => ({ ...atual, [itemId]: anterior }));
-      setStepError(result.message);
-    }
+  function toggleServicoPendente(servicoId: string) {
+    setPendingComplete((atual) => {
+      if (!atual) return atual;
+      const marcado = atual.servicosExecutados.includes(servicoId);
+      return {
+        ...atual,
+        servicosExecutados: marcado
+          ? atual.servicosExecutados.filter((id) => id !== servicoId)
+          : [...atual.servicosExecutados, servicoId],
+      };
+    });
   }
+
+  const servicosPendentes =
+    pendingComplete
+      ? (items.find((item) => item.id === pendingComplete.itemId)?.servicos ?? []).map(
+          (servico) => ({ servicoId: servico.servicoId, label: formatVaoServicoLabel(servico) }),
+        )
+      : [];
 
   function renderVaoCard(item: MeasurementLineItem, index: number, readOnly = false) {
     const itemProgress = progress[item.id] ?? { estrutural: false, vidros: false, acabamento: false };
@@ -408,7 +418,7 @@ export function InstallationChecklist({
     const fullLabel = formatVaoItemFullLabel(subtitle);
     const vaoNumber = getVaoNumber(item, index);
     const isExpanded = expandedId === item.id;
-    const servicos = servicosByItem[item.id] ?? [];
+    const servicos = item.servicos ?? [];
     const upstreamVaoNotes = collectVaoUpstreamObservations({
       stage: "installation",
       itemObservacao: item.observacao,
@@ -460,8 +470,9 @@ export function InstallationChecklist({
             {item.comissaoPeca?.valor ? (
               <p className="mt-1 text-sm font-medium tabular-nums">
                 {formatReais(item.comissaoPeca.valor)}
-                {item.comissaoPeca.porFolha ? " por folha" : " por peça"}
-                {item.qty > 1 ? ` × ${item.qty}` : ""}
+                {item.comissaoPeca.porFolha
+                  ? ` por folha × ${item.folhas ?? 0}`
+                  : ` por peça${item.qty > 1 ? ` × ${item.qty}` : ""}`}
               </p>
             ) : null}
           </button>
@@ -657,6 +668,15 @@ export function InstallationChecklist({
                   itemId: item.id,
                   vaoLabel: `Vão ${vaoNumber}`,
                   vaoSpec: subtitle.spec,
+                  // Serviço que saiu do catálogo (ex.: espelho e vidro fixo, que pagam pelo tipo)
+                  // começa desmarcado para não pagar a mesma peça duas vezes.
+                  servicosExecutados: servicos
+                    .filter(
+                      (servico) =>
+                        !lookups?.servicosVao ||
+                        lookups.servicosVao.some((option) => option.id === servico.servicoId),
+                    )
+                    .map((servico) => servico.servicoId),
                 })
               }
             >
@@ -670,22 +690,26 @@ export function InstallationChecklist({
           <div className="space-y-2 px-3 pb-3">
             <p className="text-sm font-medium text-muted-foreground">Serviços do vão</p>
             {servicos.map((servico) => {
-              const feito = servico.executado !== false;
+              const feito = executadosLocal[item.id]
+                ? executadosLocal[item.id].includes(servico.servicoId)
+                : servico.executado === true;
+              const status = itemConcluded
+                ? feito
+                  ? "Feito"
+                  : "Não feito"
+                : "Confirmar ao concluir";
               return (
-                <button
+                <div
                   key={servico.servicoId}
-                  type="button"
                   className={cn(
-                    "flex min-h-12 w-full items-center justify-between gap-3 rounded-md border px-4 py-2 text-left text-base",
-                    feito ? "border-success/40 bg-success/5" : "text-muted-foreground",
+                    "flex min-h-12 w-full items-center justify-between gap-3 rounded-md border px-4 py-2 text-base",
+                    itemConcluded && feito && "border-success/40 bg-success/5",
+                    itemConcluded && !feito && "text-muted-foreground",
                   )}
-                  onClick={() => toggleServico(item.id, servico.servicoId, !feito)}
                 >
-                  <span className="min-w-0 leading-snug">
-                    {servico.quantidade > 1 ? `${servico.descricao} × ${servico.quantidade}` : servico.descricao}
-                  </span>
-                  <span className="shrink-0 text-sm font-semibold">{feito ? "Feito" : "Não feito"}</span>
-                </button>
+                  <span className="min-w-0 leading-snug">{formatVaoServicoLabel(servico)}</span>
+                  <span className="shrink-0 text-sm font-semibold">{status}</span>
+                </div>
               );
             })}
           </div>
@@ -809,6 +833,9 @@ export function InstallationChecklist({
           open={pendingComplete !== null}
           vaoLabel={pendingComplete?.vaoLabel ?? ""}
           vaoSpec={pendingComplete?.vaoSpec}
+          servicos={servicosPendentes}
+          executados={pendingComplete?.servicosExecutados}
+          onToggleServico={toggleServicoPendente}
           isSubmitting={isCompleting}
           onConfirm={handleConfirmComplete}
           onCancel={() => {
