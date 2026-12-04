@@ -1,6 +1,7 @@
 import { getSaoPauloIsoDate } from "@/lib/installation/agenda";
 import type { ItemInstallationProgress, MeasurementLineItem } from "@/lib/workflow/schemas";
 import type { ComissaoOrigem } from "./fechar";
+import { periodoDoHorario } from "./meta";
 
 export function diaPagamentoVao(
   progress: Pick<
@@ -37,9 +38,14 @@ export function quantidadePeca(
 }
 
 export function origensDoVao(
-  item: Pick<MeasurementLineItem, "qty" | "folhas" | "comissaoPeca" | "servicos">,
+  item: Pick<
+    MeasurementLineItem,
+    "qty" | "folhas" | "comissaoPeca" | "servicos" | "installationProgress"
+  >,
   detalhe?: string,
 ): { pecas: ComissaoOrigem[]; servicos: ComissaoOrigem[] } {
+  const periodo = periodoDoHorario(item.installationProgress?.concluidoEm);
+
   const pecas: ComissaoOrigem[] = [];
   const peca = item.comissaoPeca;
   const qtdPeca = quantidadePeca(item);
@@ -50,8 +56,11 @@ export function origensDoVao(
       valor: peca.valor ?? null,
       bonus: peca.bonus ?? null,
       meta: peca.meta ?? null,
+      metaQuantidade: peca.metaQuantidade ?? null,
+      metaPor: peca.metaPor ?? null,
       quantidade: qtdPeca,
       porFolha: peca.porFolha,
+      periodo,
     });
   }
 
@@ -64,7 +73,10 @@ export function origensDoVao(
       valor: servico.valor,
       bonus: servico.bonus ?? null,
       meta: servico.meta ?? null,
+      metaQuantidade: servico.metaQuantidade ?? null,
+      metaPor: servico.metaPor ?? null,
       quantidade: servico.quantidade,
+      periodo,
     });
   }
 

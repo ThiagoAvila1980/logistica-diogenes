@@ -7,7 +7,6 @@ import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import {
   addLancamentoAvulsoAction,
   removeLancamentoAvulsoAction,
-  setDeslocamentoCarroAction,
 } from "@/actions/comissao-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +15,6 @@ import type { CatalogoAvulso, LancamentoDiaView } from "@/lib/data/comissao";
 import type { FechamentoDia } from "@/lib/comissao/fechar";
 import { campoAvulso } from "@/lib/comissao/regras";
 import { formatReais } from "@/lib/servicos/form";
-import { cn } from "@/lib/utils";
 
 function FechamentoLinhas({ fechamento }: { fechamento: FechamentoDia }) {
   if (fechamento.linhas.length === 0) {
@@ -46,7 +44,6 @@ export function MeuDiaPanel({
   dataIso,
   anteriorHref,
   proximoHref,
-  deslocamentoCarro,
   lancamentos,
   catalogo,
   fechamento,
@@ -58,7 +55,6 @@ export function MeuDiaPanel({
   dataIso: string;
   anteriorHref: string;
   proximoHref: string;
-  deslocamentoCarro: boolean;
   lancamentos: LancamentoDiaView[];
   catalogo: CatalogoAvulso[];
   fechamento: FechamentoDia;
@@ -73,7 +69,7 @@ export function MeuDiaPanel({
   const [erro, setErro] = useState<string | null>(null);
 
   const escolhido = catalogo.find((servico) => servico.id === servicoId);
-  const campo = escolhido ? campoAvulso(escolhido.descricao) : "quantidade";
+  const campo = escolhido ? campoAvulso(escolhido.calculo) : "quantidade";
   const rotuloQuantidade =
     campo === "horas" ? "Horas" : campo === "pecas" ? "Peças de vidro" : "Quantidade";
   const total = formatReais(fechamento.total) || "R$ 0,00";
@@ -115,29 +111,6 @@ export function MeuDiaPanel({
             <p className="text-base text-muted-foreground">{instaladorNome}</p>
           ) : null}
         </div>
-
-        <button
-          type="button"
-          disabled={!canEdit || pending}
-          className={cn(
-            "flex min-h-14 w-full flex-col items-start justify-center gap-0.5 rounded-md border px-4 py-2 text-left sm:flex-row sm:items-center sm:justify-between",
-            deslocamentoCarro && "border-primary bg-primary/5",
-          )}
-          onClick={() =>
-            run(() =>
-              setDeslocamentoCarroAction({
-                userId,
-                data: dataIso,
-                deslocamentoCarro: !deslocamentoCarro,
-              }),
-            )
-          }
-        >
-          <span className="text-base font-medium">Deslocamento com carro</span>
-          <span className="text-sm text-muted-foreground">
-            {deslocamentoCarro ? "Sim, se a meta fechar" : "Não"}
-          </span>
-        </button>
 
         {lancamentos.length > 0 ? (
           <ul className="space-y-2">

@@ -1,9 +1,13 @@
+import type { ServicoCalculo } from "@/db/schema";
 import {
-  bonusPorMeta,
+  metaAtingida,
+  resolverMeta,
+  type MetaPor,
+  type Periodo,
+} from "./meta";
+import {
   centsFromReais,
   isEspelho,
-  metaAtingida,
-  parseMetaQuantidade,
   reaisFromCents,
   valorAvulsoCentavos,
 } from "./regras";
@@ -13,12 +17,22 @@ export type ComissaoOrigem = {
   detalhe?: string;
   valor: string | null;
   bonus: string | null;
-  meta: string | null;
+  meta?: string | null;
+  metaQuantidade?: number | null;
+  metaPor?: MetaPor | null;
   quantidade: number;
   porFolha?: boolean;
+  /** Período em que o vão foi concluído. Só conta para meta por período. */
+  periodo?: Periodo | null;
 };
 
-export type AvulsoOrigem = ComissaoOrigem & {
+export type AvulsoOrigem = {
+  descricao: string;
+  valor: string | null;
+  calculo: ServicoCalculo | null;
+  adicional: string | null;
+  horasIncluidas: number | null;
+  quantidade: number;
   horas: number | null;
 };
 
@@ -26,8 +40,7 @@ export type FechamentoInput = {
   pecas: ComissaoOrigem[];
   servicos: ComissaoOrigem[];
   avulsos: AvulsoOrigem[];
-  deslocamentoCarro: boolean;
-  valorCarro?: string | null;
+  /** Corrida somada quando a única peça do dia é um espelho. */
   valorCorridaEspelho?: string | null;
 };
 
@@ -39,8 +52,9 @@ export type FechamentoLinha = {
 export type FechamentoDia = {
   linhas: FechamentoLinha[];
   total: number;
-  bateuMeta: boolean;
 };
+
+const PERIODO_LABEL: Record<Periodo, string> = { manha: "manhã", tarde: "tarde" };
 
 function quantidade(value: number): number {
   return Math.max(1, Math.trunc(value) || 1);
@@ -50,34 +64,37 @@ function comDetalhe(descricao: string, detalhe?: string): string {
   return detalhe ? `${descricao} · ${detalhe}` : descricao;
 }
 
+/**
+ * Bônus por tipo: a quantidade do mesmo tipo no dia (ou no mesmo período,
+ * manhã ou tarde) precisa chegar na meta. Tipos diferentes não se somam.
+ */
 function bonusDoGrupo(
   linhas: readonly ComissaoOrigem[],
   add: (descricao: string, centavos: number) => void,
-): boolean {
+): void {
   const grupos = new Map<
     string,
-    { quantidade: number; bonus: number; meta: string | null }
+    { rotulo: string; quantidade: number; bonus: number; meta: NonNullable<ReturnType<typeof resolverMeta>> }
   >();
 
   for (const linha of linhas) {
-    const atual = grupos.get(linha.descricao) ?? {
-      quantidade: 0,
-      bonus: centsFromReais(linha.bonus),
-      meta: linha.meta,
-    };
+    const meta = resolverMeta(linha);
+    const bonus = centsFromReais(linha.bonus);
+    if (!meta || bonus <= 0) continue;
+
+    const periodo = meta.modo === "periodo" ? (linha.periodo ?? null) : null;
+    const chave = `${linha.descricao}|${periodo ?? ""}`;
+    const rotulo = periodo
+      ? `Bônus ${linha.descricao} (${PERIODO_LABEL[periodo]})`
+      : `Bônus ${linha.descricao}`;
+    const atual = grupos.get(chave) ?? { rotulo, quantidade: 0, bonus, meta };
     atual.quantidade += quantidade(linha.quantidade);
-    grupos.set(linha.descricao, atual);
+    grupos.set(chave, atual);
   }
 
-  let bateu = false;
-  for (const [descricao, grupo] of grupos) {
-    const meta = parseMetaQuantidade(grupo.meta);
-    if (!meta) continue;
-    if (metaAtingida(meta, grupo.quantidade)) bateu = true;
-    const bonus = bonusPorMeta(meta, grupo.quantidade, grupo.bonus);
-    if (bonus > 0) add(`Bônus ${descricao}`, bonus);
+  for (const grupo of grupos.values()) {
+    if (metaAtingida(grupo.meta, grupo.quantidade)) add(grupo.rotulo, grupo.bonus);
   }
-  return bateu;
 }
 
 export function fecharComissaoDia(input: FechamentoInput): FechamentoDia {
@@ -88,23 +105,14 @@ export function fecharComissaoDia(input: FechamentoInput): FechamentoDia {
     linhas.push({ descricao, centavos });
   }
 
-  let bateuMeta = false;
-
   for (const peca of input.pecas) {
     const qtd = quantidade(peca.quantidade);
     const rotulo = peca.porFolha
       ? `${peca.descricao} · ${qtd} ${qtd > 1 ? "folhas" : "folha"}`
       : `${peca.descricao} × ${qtd}`;
     add(comDetalhe(rotulo, peca.detalhe), centsFromReais(peca.valor) * qtd);
-    if (peca.porFolha) {
-      add(`Bônus ${peca.descricao}`, centsFromReais(peca.bonus));
-      bateuMeta = true;
-    }
   }
-
-  if (bonusDoGrupo(input.pecas.filter((peca) => !peca.porFolha), add)) {
-    bateuMeta = true;
-  }
+  bonusDoGrupo(input.pecas, add);
 
   for (const servico of input.servicos) {
     const qtd = quantidade(servico.quantidade);
@@ -113,34 +121,19 @@ export function fecharComissaoDia(input: FechamentoInput): FechamentoDia {
       centsFromReais(servico.valor) * qtd,
     );
   }
-
-  if (bonusDoGrupo(input.servicos, add)) bateuMeta = true;
+  bonusDoGrupo(input.servicos, add);
 
   for (const avulso of input.avulsos) {
-    add(
-      avulso.descricao,
-      valorAvulsoCentavos({
-        descricao: avulso.descricao,
-        valor: avulso.valor,
-        bonus: avulso.bonus,
-        quantidade: avulso.quantidade,
-        horas: avulso.horas,
-      }),
-    );
+    add(avulso.descricao, valorAvulsoCentavos(avulso));
   }
 
-  const espelhos = input.pecas.filter((peca) => isEspelho(peca.descricao));
-  const outras = input.pecas.filter((peca) => !isEspelho(peca.descricao));
-  const folhasEspelho = espelhos.reduce(
-    (total, peca) => total + quantidade(peca.quantidade),
-    0,
-  );
-  if (espelhos.length > 0 && folhasEspelho === 1 && outras.length === 0) {
+  // Ida só para um espelho: soma a corrida. Se houve qualquer outro trabalho
+  // ou lançamento no dia, a corrida já está paga (ou o admin ajusta).
+  const pecasDoDia = input.pecas.reduce((total, peca) => total + quantidade(peca.quantidade), 0);
+  const soEspelho =
+    input.pecas.length > 0 && input.pecas.every((peca) => isEspelho(peca.descricao));
+  if (soEspelho && pecasDoDia === 1 && input.servicos.length === 0 && input.avulsos.length === 0) {
     add("Corrida do espelho", centsFromReais(input.valorCorridaEspelho ?? "25.00"));
-  }
-
-  if (input.deslocamentoCarro && bateuMeta) {
-    add("Deslocamento com carro", centsFromReais(input.valorCarro ?? "100.00"));
   }
 
   const total = linhas.reduce((soma, linha) => soma + linha.centavos, 0);
@@ -150,6 +143,5 @@ export function fecharComissaoDia(input: FechamentoInput): FechamentoDia {
       valor: reaisFromCents(linha.centavos),
     })),
     total: reaisFromCents(total),
-    bateuMeta,
   };
 }

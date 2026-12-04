@@ -1,155 +1,188 @@
 import { describe, expect, it } from "vitest";
-import { fecharComissaoDia } from "./fechar";
+import { fecharComissaoDia, type ComissaoOrigem } from "./fechar";
 import { origensDoVao, vaoContaNoDia } from "./vao";
+
+function peca(partial: Partial<ComissaoOrigem> & { descricao: string }): ComissaoOrigem {
+  return { valor: null, bonus: null, quantidade: 1, ...partial };
+}
 
 describe("fecharComissaoDia", () => {
   it("paga a peça e o bônus uma vez ao bater a meta do dia", () => {
     const fechamento = fecharComissaoDia({
       pecas: [
-        {
+        peca({
           descricao: "JANELA DE CORRER 2 FOLHAS",
           valor: "20.00",
           bonus: "5.00",
-          meta: "5 por dia",
+          metaQuantidade: 5,
+          metaPor: "dia",
           quantidade: 5,
-        },
+        }),
       ],
       servicos: [],
       avulsos: [],
-      deslocamentoCarro: true,
     });
 
-    expect(fechamento.total).toBe(205);
-    expect(fechamento.bateuMeta).toBe(true);
+    expect(fechamento.total).toBe(105);
     expect(fechamento.linhas.map((linha) => linha.descricao)).toEqual([
       "JANELA DE CORRER 2 FOLHAS × 5",
       "Bônus JANELA DE CORRER 2 FOLHAS",
-      "Deslocamento com carro",
     ]);
   });
 
-  it("não paga o carro quando a meta não fecha", () => {
+  it("não paga o bônus abaixo da meta", () => {
     const fechamento = fecharComissaoDia({
       pecas: [
-        {
+        peca({
           descricao: "JANELA DE CORRER 2 FOLHAS",
           valor: "20.00",
           bonus: "5.00",
-          meta: "5 por dia",
+          metaQuantidade: 5,
+          metaPor: "dia",
           quantidade: 2,
-        },
+        }),
       ],
       servicos: [],
       avulsos: [],
-      deslocamentoCarro: true,
     });
     expect(fechamento.total).toBe(40);
-    expect(fechamento.bateuMeta).toBe(false);
   });
 
-  it("paga o bônus de período a cada grupo completo", () => {
+  it("ainda lê a meta em texto das cópias antigas", () => {
     const fechamento = fecharComissaoDia({
       pecas: [
-        {
-          descricao: "BOX PADRÃO F1",
-          valor: "26.00",
-          bonus: "5.00",
-          meta: "2 box por período",
-          quantidade: 3,
-        },
+        peca({ descricao: "BOX F2", valor: "26.00", bonus: "5.00", meta: "4 por dia", quantidade: 4 }),
       ],
       servicos: [],
       avulsos: [],
-      deslocamentoCarro: false,
     });
-    expect(fechamento.total).toBe(83);
+    expect(fechamento.total).toBe(109);
   });
 
-  it("soma a sacada por folha e o bônus uma vez", () => {
+  it("meta por período paga o bônus em cada período que fecha", () => {
+    const box = {
+      descricao: "BOX PADRÃO F1",
+      valor: "26.00",
+      bonus: "5.00",
+      metaQuantidade: 2,
+      metaPor: "periodo" as const,
+    };
+    const doisEDois = fecharComissaoDia({
+      pecas: [
+        peca({ ...box, quantidade: 2, periodo: "manha" }),
+        peca({ ...box, quantidade: 2, periodo: "tarde" }),
+      ],
+      servicos: [],
+      avulsos: [],
+    });
+    const umEUm = fecharComissaoDia({
+      pecas: [
+        peca({ ...box, quantidade: 1, periodo: "manha" }),
+        peca({ ...box, quantidade: 1, periodo: "tarde" }),
+      ],
+      servicos: [],
+      avulsos: [],
+    });
+
+    expect(doisEDois.total).toBe(4 * 26 + 2 * 5);
+    expect(doisEDois.linhas.map((linha) => linha.descricao)).toContain("Bônus BOX PADRÃO F1 (manhã)");
+    expect(umEUm.total).toBe(52);
+  });
+
+  it("paga a sacada por folha, sem bônus automático", () => {
+    const fechamento = fecharComissaoDia({
+      pecas: [peca({ descricao: "Sacada", valor: "70.00", quantidade: 12, porFolha: true })],
+      servicos: [],
+      avulsos: [],
+    });
+    expect(fechamento.total).toBe(840);
+    expect(fechamento.linhas.map((linha) => linha.descricao)).toEqual(["Sacada · 12 folhas"]);
+  });
+
+  it("Porta Max por folha fecha a meta contando folhas", () => {
     const fechamento = fecharComissaoDia({
       pecas: [
-        {
-          descricao: "Sacada",
-          valor: "40.00",
-          bonus: "5.00",
-          meta: null,
-          quantidade: 7,
+        peca({
+          descricao: "Porta sistema deslizante",
+          valor: "80.00",
+          bonus: "10.00",
+          metaQuantidade: 4,
+          metaPor: "dia",
+          quantidade: 4,
           porFolha: true,
-        },
+        }),
       ],
       servicos: [],
       avulsos: [],
-      deslocamentoCarro: false,
     });
-    expect(fechamento.total).toBe(285);
-    expect(fechamento.linhas[0]?.descricao).toBe("Sacada · 7 folhas");
+    expect(fechamento.total).toBe(330);
   });
 
-  it("aplica corrida com vidro e assistência por hora", () => {
+  it("calcula avulso pelo tipo de cálculo, não pelo nome", () => {
     const fechamento = fecharComissaoDia({
       pecas: [],
       servicos: [],
       avulsos: [
         {
-          descricao: "Corrida + vidro",
+          descricao: "Corrida com vidro",
           valor: "25.00",
-          bonus: "5.00",
-          meta: "por peça",
+          calculo: "base_mais_unidade",
+          adicional: "5.00",
+          horasIncluidas: null,
           quantidade: 3,
           horas: null,
         },
         {
-          descricao: "Assistência terceiro/novo",
+          descricao: "Assistência a cliente novo",
           valor: "50.00",
-          bonus: "10.00",
-          meta: "cada hora a mais",
+          calculo: "base_mais_hora",
+          adicional: "10.00",
+          horasIncluidas: 2,
           quantidade: 1,
-          horas: 4.2,
+          horas: 4,
+        },
+        {
+          descricao: "Visita",
+          valor: "25.00",
+          calculo: "unidade",
+          adicional: null,
+          horasIncluidas: null,
+          quantidade: 2,
+          horas: null,
         },
       ],
-      deslocamentoCarro: false,
     });
-    expect(fechamento.total).toBe(120);
+    expect(fechamento.linhas.map((linha) => linha.valor)).toEqual([40, 70, 50]);
+    expect(fechamento.total).toBe(160);
   });
 
-  it("soma a corrida quando o dia tem um único espelho", () => {
-    const unico = fecharComissaoDia({
-      pecas: [
-        {
-          descricao: "Espelho Lapidado",
-          valor: "25.00",
-          bonus: null,
-          meta: null,
-          quantidade: 1,
-        },
-      ],
-      servicos: [],
-      avulsos: [],
-      deslocamentoCarro: false,
-    });
+  it("soma a corrida só quando o dia teve um único espelho e nada mais", () => {
+    const espelho = peca({ descricao: "Espelho Lapidado", valor: "25.00" });
+    const unico = fecharComissaoDia({ pecas: [espelho], servicos: [], avulsos: [] });
     const comOutraPeca = fecharComissaoDia({
-      pecas: [
-        {
-          descricao: "Espelho Lapidado",
-          valor: "25.00",
-          bonus: null,
-          meta: null,
-          quantidade: 1,
-        },
-        {
-          descricao: "BOX F2",
-          valor: "26.00",
-          bonus: null,
-          meta: null,
-          quantidade: 1,
-        },
-      ],
+      pecas: [espelho, peca({ descricao: "BOX F2", valor: "26.00" })],
       servicos: [],
       avulsos: [],
-      deslocamentoCarro: false,
     });
+    const comCorridaLancada = fecharComissaoDia({
+      pecas: [espelho],
+      servicos: [],
+      avulsos: [
+        {
+          descricao: "Corrida (material/vidro)",
+          valor: "25.00",
+          calculo: "unidade",
+          adicional: null,
+          horasIncluidas: null,
+          quantidade: 1,
+          horas: null,
+        },
+      ],
+    });
+
     expect(unico.total).toBe(50);
     expect(comOutraPeca.total).toBe(51);
+    expect(comCorridaLancada.total).toBe(50);
   });
 });
 
@@ -200,6 +233,33 @@ describe("origensDoVao", () => {
       comissaoPeca: { descricao: "Sacada", valor: "40.00", porFolha: true },
     });
     expect(origens.pecas).toEqual([]);
+  });
+
+  it("marca o período pelo horário de São Paulo da conclusão", () => {
+    const manha = origensDoVao({
+      qty: 1,
+      comissaoPeca: { descricao: "BOX PADRÃO F1", valor: "26.00" },
+      installationProgress: {
+        estrutural: true,
+        vidros: true,
+        acabamento: true,
+        concluido: true,
+        concluidoEm: "2026-03-14T14:59:00.000Z",
+      },
+    });
+    const tarde = origensDoVao({
+      qty: 1,
+      comissaoPeca: { descricao: "BOX PADRÃO F1", valor: "26.00" },
+      installationProgress: {
+        estrutural: true,
+        vidros: true,
+        acabamento: true,
+        concluido: true,
+        concluidoEm: "2026-03-14T15:00:00.000Z",
+      },
+    });
+    expect(manha.pecas[0]?.periodo).toBe("manha");
+    expect(tarde.pecas[0]?.periodo).toBe("tarde");
   });
 });
 

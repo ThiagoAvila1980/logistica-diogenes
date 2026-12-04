@@ -92,7 +92,6 @@ export default async function InstallationIndexPage({
           dataIso={dia}
           anteriorHref={hrefComDia("/installation", shiftIsoDate(dia, -1))}
           proximoHref={hrefComDia("/installation", shiftIsoDate(dia, 1))}
-          deslocamentoCarro={meuDia.deslocamentoCarro}
           lancamentos={meuDia.lancamentos}
           catalogo={comissao.catalogo}
           fechamento={meuDia.fechamento}

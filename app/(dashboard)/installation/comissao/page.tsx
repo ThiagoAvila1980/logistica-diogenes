@@ -69,7 +69,6 @@ export default async function ComissaoPage({
           dataIso={dia}
           anteriorHref={hrefComDia("/installation/comissao", shiftIsoDate(dia, -1), gestor ? escolhido : undefined)}
           proximoHref={hrefComDia("/installation/comissao", shiftIsoDate(dia, 1), gestor ? escolhido : undefined)}
-          deslocamentoCarro={diaInstalador.deslocamentoCarro}
           lancamentos={diaInstalador.lancamentos}
           catalogo={comissao.catalogo}
           fechamento={diaInstalador.fechamento}
