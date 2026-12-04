@@ -8,13 +8,28 @@ import {
   addLancamentoAvulsoAction,
   removeLancamentoAvulsoAction,
 } from "@/actions/comissao-actions";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import type { CatalogoAvulso, LancamentoDiaView } from "@/lib/data/comissao";
+import type { CatalogoAvulso, DiaStatus, LancamentoDiaView } from "@/lib/data/comissao";
 import type { FechamentoDia } from "@/lib/comissao/fechar";
 import { campoAvulso } from "@/lib/comissao/regras";
 import { formatReais } from "@/lib/servicos/form";
+
+const STATUS_LABEL: Record<DiaStatus, string> = {
+  aberto: "Em aberto",
+  aprovado: "Aprovado",
+  pago: "Pago",
+};
+
+export function DiaStatusBadge({ status }: { status: DiaStatus }) {
+  return (
+    <Badge variant={status === "aberto" ? "outline" : status === "aprovado" ? "warning" : "success"}>
+      {STATUS_LABEL[status]}
+    </Badge>
+  );
+}
 
 function FechamentoLinhas({ fechamento }: { fechamento: FechamentoDia }) {
   if (fechamento.linhas.length === 0) {
@@ -44,10 +59,11 @@ export function MeuDiaPanel({
   dataIso,
   anteriorHref,
   proximoHref,
+  status,
   lancamentos,
   catalogo,
   fechamento,
-  canEdit,
+  canEdit: podeEditar,
   instaladorNome,
 }: {
   userId: string;
@@ -55,6 +71,7 @@ export function MeuDiaPanel({
   dataIso: string;
   anteriorHref: string;
   proximoHref: string;
+  status: DiaStatus;
   lancamentos: LancamentoDiaView[];
   catalogo: CatalogoAvulso[];
   fechamento: FechamentoDia;
@@ -62,6 +79,7 @@ export function MeuDiaPanel({
   instaladorNome?: string;
 }) {
   const router = useRouter();
+  const canEdit = podeEditar && status === "aberto";
   const [servicoId, setServicoId] = useState("");
   const [quantidade, setQuantidade] = useState("1");
   const [horas, setHoras] = useState("2");
@@ -105,12 +123,21 @@ export function MeuDiaPanel({
           </Button>
         </div>
 
-        <div>
-          <h2 className="text-base font-semibold">Meu dia</h2>
-          {instaladorNome ? (
-            <p className="text-base text-muted-foreground">{instaladorNome}</p>
-          ) : null}
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Meu dia</h2>
+            {instaladorNome ? (
+              <p className="text-base text-muted-foreground">{instaladorNome}</p>
+            ) : null}
+          </div>
+          <DiaStatusBadge status={status} />
         </div>
+
+        {status !== "aberto" ? (
+          <p className="text-sm text-muted-foreground">
+            Dia {status === "pago" ? "pago" : "aprovado"} pelo admin. Os lançamentos não mudam mais.
+          </p>
+        ) : null}
 
         {lancamentos.length > 0 ? (
           <ul className="space-y-2">

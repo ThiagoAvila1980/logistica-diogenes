@@ -27,6 +27,9 @@ export const AUDIT_ACTIONS = {
   COMISSAO_AVULSO_CREATED: "comissao.avulso_created",
   COMISSAO_AVULSO_REMOVED: "comissao.avulso_removed",
   COMISSAO_CARRO_UPDATED: "comissao.carro_updated",
+  COMISSAO_DIA_APROVADO: "comissao.dia_aprovado",
+  COMISSAO_DIA_REABERTO: "comissao.dia_reaberto",
+  COMISSAO_PAGAMENTO_REGISTRADO: "comissao.pagamento_registrado",
 
   FIELD_MEASUREMENT_CREATED: "field.measurement_created",
   FIELD_MEASUREMENT_SAVED: "field.measurement_saved",

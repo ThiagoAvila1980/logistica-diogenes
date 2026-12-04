@@ -1,10 +1,14 @@
-import { and, asc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
+  comissaoDias,
+  comissaoPagamentos,
   lancamentosAvulsos,
   measurements,
   servicos,
   users,
+  type ComissaoDiaAjuste,
+  type ComissaoDiaLinha,
   type ServicoCalculo,
 } from "@/db/schema";
 import { hasRole } from "@/lib/auth/permissions";
@@ -14,10 +18,14 @@ import {
   type ComissaoOrigem,
   type FechamentoDia,
 } from "@/lib/comissao/fechar";
+import { shiftIsoDate } from "@/lib/comissao/datas";
 import { diaPagamentoVao, origensDoVao } from "@/lib/comissao/vao";
 import { applyComissaoPeca } from "@/lib/comissao/peca";
 import { listMeasurementLookups } from "@/lib/data/lookups";
+import { getSaoPauloIsoDate } from "@/lib/installation/agenda";
 import type { MeasurementLineItem } from "@/lib/workflow/schemas";
+
+export type DiaStatus = "aberto" | "aprovado" | "pago";
 
 export type LancamentoDiaView = {
   id: string;
@@ -44,8 +52,11 @@ export type InstaladorComissao = {
 };
 
 export type DiaInstalador = {
+  status: DiaStatus;
   lancamentos: LancamentoDiaView[];
   fechamento: FechamentoDia;
+  ajustes: ComissaoDiaAjuste[];
+  aprovadoEm: string | null;
 };
 
 export type ComissaoDia = {
@@ -161,7 +172,7 @@ async function carregarMovimentoDia(
       if (!installerId || (userId && installerId !== userId)) continue;
       if (diaPagamentoVao(progress) !== dia) continue;
       // Vão concluído antes da comissão existir não tem preço gravado: usa o
-      // catálogo atual.
+      // catálogo atual. A aprovação do dia congela esse valor.
       const comPreco = item.comissaoPeca
         ? item
         : applyComissaoPeca(item, lookups.tipoEnvidracamento);
@@ -188,9 +199,35 @@ function fechar(movimento: Movimento | undefined, valorCorrida: string): Fechame
   });
 }
 
+/** Conta do dia recalculada agora. Usada na aprovação, que grava a cópia. */
+export async function calcularFechamentoDia(
+  userId: string,
+  dia: string,
+): Promise<FechamentoDia> {
+  const { porUsuario, valorCorrida } = await carregarMovimentoDia(dia, userId);
+  return fechar(porUsuario.get(userId), valorCorrida);
+}
+
+function fechamentoAprovado(registro: {
+  linhas: ComissaoDiaLinha[];
+  ajustes: ComissaoDiaAjuste[];
+  total: string;
+}): FechamentoDia {
+  return {
+    linhas: [
+      ...registro.linhas,
+      ...registro.ajustes.map((ajuste) => ({
+        descricao: `Ajuste: ${ajuste.descricao}`,
+        valor: ajuste.valor,
+      })),
+    ],
+    total: Number(registro.total),
+  };
+}
+
 export async function carregarComissaoDia(dia: string): Promise<ComissaoDia> {
   const db = getDb();
-  const [userRows, servicoRows, movimento] = await Promise.all([
+  const [userRows, servicoRows, registros, movimento] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, roles: users.roles, active: users.active })
       .from(users)
@@ -207,8 +244,21 @@ export async function carregarComissaoDia(dia: string): Promise<ComissaoDia> {
       .from(servicos)
       .where(eq(servicos.escopo, "avulso"))
       .orderBy(asc(servicos.descricao)),
+    db
+      .select({
+        userId: comissaoDias.userId,
+        linhas: comissaoDias.linhas,
+        ajustes: comissaoDias.ajustes,
+        total: comissaoDias.total,
+        status: comissaoDias.status,
+        aprovadoEm: comissaoDias.aprovadoEm,
+      })
+      .from(comissaoDias)
+      .where(eq(comissaoDias.data, dia)),
     carregarMovimentoDia(dia),
   ]);
+
+  const registroPorUsuario = new Map(registros.map((registro) => [registro.userId, registro]));
 
   // Instalador ativo sempre aparece. Quem saiu (ou admin que concluiu vão)
   // aparece no dia em que tem trabalho, para nada ficar sem pagar.
@@ -216,17 +266,30 @@ export async function carregarComissaoDia(dia: string): Promise<ComissaoDia> {
     .filter(
       (user) =>
         (user.active && hasRole(user.roles, "instalador")) ||
-        temMovimento(movimento.porUsuario.get(user.id)),
+        temMovimento(movimento.porUsuario.get(user.id)) ||
+        registroPorUsuario.has(user.id),
     )
     .map((user) => ({ id: user.id, name: user.name, ativo: user.active }));
 
   const porInstalador: Record<string, DiaInstalador> = {};
   for (const instalador of instaladores) {
     const doUsuario = movimento.porUsuario.get(instalador.id);
-    porInstalador[instalador.id] = {
-      lancamentos: doUsuario?.lancamentos ?? [],
-      fechamento: fechar(doUsuario, movimento.valorCorrida),
-    };
+    const registro = registroPorUsuario.get(instalador.id);
+    porInstalador[instalador.id] = registro
+      ? {
+          status: registro.status,
+          lancamentos: doUsuario?.lancamentos ?? [],
+          fechamento: fechamentoAprovado(registro),
+          ajustes: registro.ajustes,
+          aprovadoEm: registro.aprovadoEm.toISOString(),
+        }
+      : {
+          status: "aberto",
+          lancamentos: doUsuario?.lancamentos ?? [],
+          fechamento: fechar(doUsuario, movimento.valorCorrida),
+          ajustes: [],
+          aprovadoEm: null,
+        };
   }
 
   return { instaladores, porInstalador, catalogo: servicoRows };
@@ -250,4 +313,118 @@ export async function servicoAvulsoPorId(id: string) {
     .where(and(eq(servicos.id, id), eq(servicos.escopo, "avulso")))
     .limit(1);
   return row ?? null;
+}
+
+export async function diaJaAprovado(userId: string, dia: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ status: comissaoDias.status })
+    .from(comissaoDias)
+    .where(and(eq(comissaoDias.userId, userId), eq(comissaoDias.data, dia)))
+    .limit(1);
+  return Boolean(row);
+}
+
+export type SaldoComissao = {
+  aPagar: number;
+  diasAprovados: number;
+};
+
+/** Soma dos dias aprovados e ainda não pagos, por instalador. */
+export async function carregarSaldos(userId?: string): Promise<Map<string, SaldoComissao>> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      userId: comissaoDias.userId,
+      total: sql<string>`coalesce(sum(${comissaoDias.total}), 0)`,
+      dias: sql<number>`count(*)::int`,
+    })
+    .from(comissaoDias)
+    .where(
+      and(
+        eq(comissaoDias.status, "aprovado"),
+        userId ? eq(comissaoDias.userId, userId) : undefined,
+      ),
+    )
+    .groupBy(comissaoDias.userId);
+
+  return new Map(
+    rows.map((row) => [row.userId, { aPagar: Number(row.total), diasAprovados: row.dias }]),
+  );
+}
+
+export type PagamentoView = {
+  id: string;
+  total: number;
+  pagoEm: string;
+  observacao: string | null;
+};
+
+export async function carregarPagamentos(userId: string, limite = 10): Promise<PagamentoView[]> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: comissaoPagamentos.id,
+      total: comissaoPagamentos.total,
+      pagoEm: comissaoPagamentos.pagoEm,
+      observacao: comissaoPagamentos.observacao,
+    })
+    .from(comissaoPagamentos)
+    .where(eq(comissaoPagamentos.userId, userId))
+    .orderBy(desc(comissaoPagamentos.pagoEm))
+    .limit(limite);
+  return rows.map((row) => ({
+    id: row.id,
+    total: Number(row.total),
+    pagoEm: row.pagoEm.toISOString(),
+    observacao: row.observacao,
+  }));
+}
+
+/**
+ * Dias que já terminaram, tiveram trabalho e ainda não foram aprovados.
+ * Olha só os últimos `janela` dias para não ler a base inteira.
+ */
+export async function carregarDiasEmAberto(janela = 60): Promise<Map<string, string[]>> {
+  const db = getDb();
+  const hoje = getSaoPauloIsoDate();
+  const desde = shiftIsoDate(hoje, -janela);
+
+  const [lancamentoRows, medicoes, registros] = await Promise.all([
+    db
+      .select({ userId: lancamentosAvulsos.userId, data: lancamentosAvulsos.data })
+      .from(lancamentosAvulsos)
+      .where(gte(lancamentosAvulsos.data, desde)),
+    db
+      .select({ items: measurements.items })
+      .from(measurements)
+      .where(gte(measurements.updatedAt, inicioDoDiaSp(desde))),
+    db
+      .select({ userId: comissaoDias.userId, data: comissaoDias.data })
+      .from(comissaoDias)
+      .where(gte(comissaoDias.data, desde)),
+  ]);
+
+  const aprovados = new Set(registros.map((row) => `${row.userId}|${row.data}`));
+  const dias = new Map<string, Set<string>>();
+  const marcar = (userId: string, data: string) => {
+    if (data < desde || data >= hoje) return;
+    if (aprovados.has(`${userId}|${data}`)) return;
+    const set = dias.get(userId) ?? new Set<string>();
+    set.add(data);
+    dias.set(userId, set);
+  };
+
+  for (const row of lancamentoRows) marcar(row.userId, row.data);
+  for (const medicao of medicoes) {
+    for (const item of (medicao.items ?? []) as MeasurementLineItem[]) {
+      const progress = item.installationProgress;
+      const dia = diaPagamentoVao(progress);
+      if (progress?.installerId && dia) marcar(progress.installerId, dia);
+    }
+  }
+
+  return new Map(
+    [...dias].map(([userId, set]) => [userId, [...set].sort().reverse()]),
+  );
 }

@@ -30,6 +30,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [AUDIT_ACTIONS.COMISSAO_AVULSO_CREATED]: "Lançamento avulso criado",
   [AUDIT_ACTIONS.COMISSAO_AVULSO_REMOVED]: "Lançamento avulso removido",
   [AUDIT_ACTIONS.COMISSAO_CARRO_UPDATED]: "Deslocamento com carro atualizado",
+  [AUDIT_ACTIONS.COMISSAO_DIA_APROVADO]: "Dia de comissão aprovado",
+  [AUDIT_ACTIONS.COMISSAO_DIA_REABERTO]: "Dia de comissão reaberto",
+  [AUDIT_ACTIONS.COMISSAO_PAGAMENTO_REGISTRADO]: "Pagamento de comissão registrado",
 
   [AUDIT_ACTIONS.FIELD_MEASUREMENT_CREATED]: "Medição criada",
   [AUDIT_ACTIONS.FIELD_MEASUREMENT_SAVED]: "Medição salva",

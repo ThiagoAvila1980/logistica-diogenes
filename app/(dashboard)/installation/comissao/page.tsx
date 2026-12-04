@@ -1,14 +1,23 @@
 import Link from "next/link";
 import { Wallet } from "lucide-react";
 import { MeuDiaPanel } from "@/components/installation/meu-dia-panel";
+import { ComissaoAprovacao } from "@/components/installation/comissao-aprovacao";
+import { ComissaoSaldo } from "@/components/installation/comissao-saldo";
 import { PageHeading } from "@/components/dashboard/page-heading";
 import { getSession } from "@/lib/auth/session";
-import { hasAnyRole } from "@/lib/auth/permissions";
-import { carregarComissaoDia } from "@/lib/data/comissao";
+import { hasAnyRole, hasRole } from "@/lib/auth/permissions";
+import {
+  carregarComissaoDia,
+  carregarDiasEmAberto,
+  carregarPagamentos,
+  carregarSaldos,
+} from "@/lib/data/comissao";
 import { formatDiaCurto, hrefComDia, shiftIsoDate } from "@/lib/comissao/datas";
 import { getSaoPauloIsoDate, resolveAgendaDate } from "@/lib/installation/agenda";
 import { formatReais } from "@/lib/servicos/form";
 import { cn } from "@/lib/utils";
+
+const ROTA = "/installation/comissao";
 
 export default async function ComissaoPage({
   searchParams,
@@ -19,41 +28,67 @@ export default async function ComissaoPage({
   const params = await searchParams;
   const hoje = getSaoPauloIsoDate();
   const dia = resolveAgendaDate(params.dia, hoje);
-  const comissao = await carregarComissaoDia(dia);
-  const gestor = hasAnyRole(session?.roles ?? [], ["admin", "gerente"]);
+  const roles = session?.roles ?? [];
+  const gestor = hasAnyRole(roles, ["admin", "gerente"]);
+  const admin = hasRole(roles, "admin");
   const proprio = session?.userId;
+
+  const [comissao, saldos, diasEmAberto] = await Promise.all([
+    carregarComissaoDia(dia),
+    carregarSaldos(gestor ? undefined : proprio),
+    carregarDiasEmAberto(),
+  ]);
+
   const escolhido = gestor
-    ? comissao.instaladores.find((instalador) => instalador.id === params.instalador)?.id ??
-      comissao.instaladores[0]?.id
+    ? (comissao.instaladores.find((instalador) => instalador.id === params.instalador)?.id ??
+      comissao.instaladores[0]?.id)
     : proprio;
   const diaInstalador = escolhido ? comissao.porInstalador[escolhido] : undefined;
-  const nome = comissao.instaladores.find((instalador) => instalador.id === escolhido)?.name;
+  const instalador = comissao.instaladores.find((item) => item.id === escolhido);
+  const pagamentos = escolhido ? await carregarPagamentos(escolhido) : [];
+  const instaladorParam = gestor ? escolhido : undefined;
 
   return (
     <div className="space-y-4 mobile-form-offset lg:pb-0">
       <PageHeading
         title="Comissão"
-        description="Fechamento do dia: peças confirmadas, serviços do vão e lançamentos avulsos."
+        description="Fechamento do dia, aprovação do admin e saldo a pagar."
         icon={Wallet}
       />
 
       {gestor ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {comissao.instaladores.map((instalador) => {
-            const total = comissao.porInstalador[instalador.id]?.fechamento.total ?? 0;
-            const ativo = instalador.id === escolhido;
+          {comissao.instaladores.map((item) => {
+            const saldo = saldos.get(item.id)?.aPagar ?? 0;
+            const pendentes = diasEmAberto.get(item.id)?.length ?? 0;
+            const ativo = item.id === escolhido;
             return (
               <Link
-                key={instalador.id}
-                href={hrefComDia("/installation/comissao", dia, instalador.id)}
+                key={item.id}
+                href={hrefComDia(ROTA, dia, item.id)}
                 className={cn(
-                  "flex h-14 items-center justify-between gap-3 rounded-md border px-4",
+                  "flex min-h-14 items-center justify-between gap-3 rounded-md border px-4 py-2",
                   ativo && "border-primary bg-primary/5",
                 )}
               >
-                <span className="min-w-0 truncate text-base font-medium">{instalador.name}</span>
-                <span className="shrink-0 text-sm font-medium tabular-nums">
-                  {formatReais(total) || "R$ 0,00"}
+                <span className="min-w-0">
+                  <span className="block truncate text-base font-medium">
+                    {item.name}
+                    {item.ativo ? "" : " (inativo)"}
+                  </span>
+                  {pendentes > 0 ? (
+                    <span className="block text-sm text-warning-foreground">
+                      {pendentes === 1 ? "1 dia a aprovar" : `${pendentes} dias a aprovar`}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 text-right text-sm tabular-nums">
+                  <span className="block font-medium">
+                    {formatReais(comissao.porInstalador[item.id]?.fechamento.total ?? 0) || "R$ 0,00"}
+                  </span>
+                  {saldo > 0 ? (
+                    <span className="block text-muted-foreground">a pagar {formatReais(saldo)}</span>
+                  ) : null}
                 </span>
               </Link>
             );
@@ -62,18 +97,43 @@ export default async function ComissaoPage({
       ) : null}
 
       {escolhido && diaInstalador ? (
-        <MeuDiaPanel
-          userId={escolhido}
-          instaladorNome={nome}
-          dataLabel={formatDiaCurto(dia)}
-          dataIso={dia}
-          anteriorHref={hrefComDia("/installation/comissao", shiftIsoDate(dia, -1), gestor ? escolhido : undefined)}
-          proximoHref={hrefComDia("/installation/comissao", shiftIsoDate(dia, 1), gestor ? escolhido : undefined)}
-          lancamentos={diaInstalador.lancamentos}
-          catalogo={comissao.catalogo}
-          fechamento={diaInstalador.fechamento}
-          canEdit={gestor || escolhido === proprio}
-        />
+        <>
+          <MeuDiaPanel
+            userId={escolhido}
+            instaladorNome={instalador?.name}
+            dataLabel={formatDiaCurto(dia)}
+            dataIso={dia}
+            anteriorHref={hrefComDia(ROTA, shiftIsoDate(dia, -1), instaladorParam)}
+            proximoHref={hrefComDia(ROTA, shiftIsoDate(dia, 1), instaladorParam)}
+            status={diaInstalador.status}
+            lancamentos={diaInstalador.lancamentos}
+            catalogo={comissao.catalogo}
+            fechamento={diaInstalador.fechamento}
+            canEdit={gestor || escolhido === proprio}
+          />
+
+          {admin ? (
+            <ComissaoAprovacao
+              key={`${escolhido}-${dia}-${diaInstalador.status}`}
+              userId={escolhido}
+              dataIso={dia}
+              status={diaInstalador.status}
+              diaTerminou={dia < hoje}
+              totalCalculado={diaInstalador.fechamento.total}
+            />
+          ) : null}
+
+          <ComissaoSaldo
+            userId={escolhido}
+            saldo={saldos.get(escolhido) ?? { aPagar: 0, diasAprovados: 0 }}
+            diasEmAberto={(diasEmAberto.get(escolhido) ?? []).map((item) => ({
+              dia: item,
+              href: hrefComDia(ROTA, item, instaladorParam),
+            }))}
+            pagamentos={pagamentos}
+            podePagar={admin}
+          />
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">Nenhum instalador ativo.</p>
       )}
