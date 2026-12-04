@@ -20,7 +20,7 @@ import {
 } from "@/lib/comissao/fechar";
 import { shiftIsoDate } from "@/lib/comissao/datas";
 import { diaPagamentoVao, origensDoVao } from "@/lib/comissao/vao";
-import { applyComissaoPeca } from "@/lib/comissao/peca";
+import { applyComissaoPeca, vaoSemFolhas } from "@/lib/comissao/peca";
 import { listMeasurementLookups } from "@/lib/data/lookups";
 import { getSaoPauloIsoDate } from "@/lib/installation/agenda";
 import type { MeasurementLineItem } from "@/lib/workflow/schemas";
@@ -57,6 +57,8 @@ export type DiaInstalador = {
   fechamento: FechamentoDia;
   ajustes: ComissaoDiaAjuste[];
   aprovadoEm: string | null;
+  /** Vãos concluídos no dia sem número de folhas: impedem a aprovação. */
+  vaosSemFolhas: number;
 };
 
 export type ComissaoDia = {
@@ -70,6 +72,7 @@ type Movimento = {
   servicos: ComissaoOrigem[];
   avulsos: AvulsoOrigem[];
   lancamentos: LancamentoDiaView[];
+  vaosSemFolhas: number;
 };
 
 const VAZIO: FechamentoDia = { linhas: [], total: 0 };
@@ -80,7 +83,7 @@ function inicioDoDiaSp(dia: string): Date {
 }
 
 function movimentoVazio(): Movimento {
-  return { pecas: [], servicos: [], avulsos: [], lancamentos: [] };
+  return { pecas: [], servicos: [], avulsos: [], lancamentos: [], vaosSemFolhas: 0 };
 }
 
 function temMovimento(movimento: Movimento | undefined): boolean {
@@ -88,7 +91,8 @@ function temMovimento(movimento: Movimento | undefined): boolean {
     movimento &&
       (movimento.pecas.length > 0 ||
         movimento.servicos.length > 0 ||
-        movimento.avulsos.length > 0),
+        movimento.avulsos.length > 0 ||
+        movimento.vaosSemFolhas > 0),
   );
 }
 
@@ -180,6 +184,7 @@ async function carregarMovimentoDia(
       const movimento = de(installerId);
       movimento.pecas.push(...origens.pecas);
       movimento.servicos.push(...origens.servicos);
+      if (vaoSemFolhas(item, lookups.tipoEnvidracamento)) movimento.vaosSemFolhas += 1;
     }
   }
 
@@ -203,9 +208,13 @@ function fechar(movimento: Movimento | undefined, valorCorrida: string): Fechame
 export async function calcularFechamentoDia(
   userId: string,
   dia: string,
-): Promise<FechamentoDia> {
+): Promise<{ fechamento: FechamentoDia; vaosSemFolhas: number }> {
   const { porUsuario, valorCorrida } = await carregarMovimentoDia(dia, userId);
-  return fechar(porUsuario.get(userId), valorCorrida);
+  const movimento = porUsuario.get(userId);
+  return {
+    fechamento: fechar(movimento, valorCorrida),
+    vaosSemFolhas: movimento?.vaosSemFolhas ?? 0,
+  };
 }
 
 function fechamentoAprovado(registro: {
@@ -282,6 +291,7 @@ export async function carregarComissaoDia(dia: string): Promise<ComissaoDia> {
           fechamento: fechamentoAprovado(registro),
           ajustes: registro.ajustes,
           aprovadoEm: registro.aprovadoEm.toISOString(),
+          vaosSemFolhas: doUsuario?.vaosSemFolhas ?? 0,
         }
       : {
           status: "aberto",
@@ -289,6 +299,7 @@ export async function carregarComissaoDia(dia: string): Promise<ComissaoDia> {
           fechamento: fechar(doUsuario, movimento.valorCorrida),
           ajustes: [],
           aprovadoEm: null,
+          vaosSemFolhas: doUsuario?.vaosSemFolhas ?? 0,
         };
   }
 

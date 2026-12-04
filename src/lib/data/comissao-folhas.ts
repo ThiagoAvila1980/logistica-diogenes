@@ -1,4 +1,4 @@
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, or, sql } from "drizzle-orm";
 import { comissaoDias, measurements } from "@/db/schema";
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
 import { recordAuditEvent } from "@/lib/audit/record-audit-event";
@@ -31,10 +31,14 @@ export type VaoSemFolhas = {
 
 /**
  * Vãos cobrados por folha que estão sem o número de folhas: os ainda não
- * concluídos (fora de OS arquivada) e os concluídos nos últimos `janela` dias
- * que ainda podem ser pagos.
+ * concluídos (fora de OS arquivada) e os concluídos que ainda podem ser pagos,
+ * nos últimos `janela` dias ou no `diaAberto` na tela. O dia na tela entra sempre,
+ * porque um vão sem folhas impede a aprovação dele.
  */
-export async function carregarVaosSemFolhas(janela = 60): Promise<VaoSemFolhas[]> {
+export async function carregarVaosSemFolhas(
+  diaAberto?: string,
+  janela = 60,
+): Promise<VaoSemFolhas[]> {
   const db = getDb();
   const { tipoEnvidracamento: tipos } = await listMeasurementLookups();
   const idsPorFolha = tipos.filter(tipoCobraPorFolha).map((tipo) => tipo.id);
@@ -67,7 +71,12 @@ export async function carregarVaosSemFolhas(janela = 60): Promise<VaoSemFolhas[]
     db
       .select({ userId: comissaoDias.userId, data: comissaoDias.data, status: comissaoDias.status })
       .from(comissaoDias)
-      .where(gte(comissaoDias.data, desde)),
+      .where(
+        or(
+          gte(comissaoDias.data, desde),
+          diaAberto ? eq(comissaoDias.data, diaAberto) : undefined,
+        ),
+      ),
   ]);
 
   const statusDoDia = new Map(registros.map((row) => [`${row.userId}|${row.data}`, row.status]));
@@ -83,7 +92,7 @@ export async function carregarVaosSemFolhas(janela = 60): Promise<VaoSemFolhas[]
       let conclusao: VaoSemFolhas["conclusao"] = null;
       if (progress?.concluido) {
         const dia = diaPagamentoVao(progress);
-        if (!dia || !progress.installerId || dia < desde) return;
+        if (!dia || !progress.installerId || (dia < desde && dia !== diaAberto)) return;
         const status = statusDoDia.get(`${progress.installerId}|${dia}`);
         if (status === "pago") return;
         conclusao = { dia, installerId: progress.installerId, diaAprovado: status === "aprovado" };

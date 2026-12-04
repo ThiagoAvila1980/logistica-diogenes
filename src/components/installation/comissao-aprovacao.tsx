@@ -26,12 +26,14 @@ export function ComissaoAprovacao({
   dataIso,
   status,
   diaTerminou,
+  vaosSemFolhas,
   totalCalculado,
 }: {
   userId: string;
   dataIso: string;
   status: DiaStatus;
   diaTerminou: boolean;
+  vaosSemFolhas: number;
   totalCalculado: number;
 }) {
   const router = useRouter();
@@ -161,7 +163,7 @@ export function ComissaoAprovacao({
       <Button
         type="button"
         className="h-12 w-full text-base"
-        disabled={pending}
+        disabled={pending || vaosSemFolhas > 0}
         onClick={() =>
           run(() =>
             aprovarDiaAction({
@@ -178,6 +180,11 @@ export function ComissaoAprovacao({
         <BadgeCheck className="mr-2 h-5 w-5" />
         Aprovar dia
       </Button>
+      {vaosSemFolhas > 0 ? (
+        <p className="text-sm text-warning-foreground">
+          Informe as folhas dos vãos deste dia para liberar a aprovação.
+        </p>
+      ) : null}
       {erro ? <p className="text-base text-destructive">{erro}</p> : null}
     </section>
   );

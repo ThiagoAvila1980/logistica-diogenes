@@ -39,7 +39,7 @@ export default async function ComissaoPage({
     carregarComissaoDia(dia),
     carregarSaldos(gestor ? undefined : proprio),
     carregarDiasEmAberto(),
-    carregarVaosSemFolhas(),
+    carregarVaosSemFolhas(dia),
   ]);
 
   const escolhido = gestor
@@ -50,9 +50,6 @@ export default async function ComissaoPage({
   const instalador = comissao.instaladores.find((item) => item.id === escolhido);
   const pagamentos = escolhido ? await carregarPagamentos(escolhido) : [];
   const instaladorParam = gestor ? escolhido : undefined;
-  const semFolhasNoDia = vaosSemFolhas.filter(
-    (vao) => vao.conclusao?.installerId === escolhido && vao.conclusao?.dia === dia,
-  ).length;
 
   return (
     <div className="space-y-4 mobile-form-offset lg:pb-0">
@@ -120,13 +117,16 @@ export default async function ComissaoPage({
             canEdit={gestor || escolhido === proprio}
           />
 
-          {semFolhasNoDia > 0 && diaInstalador.status === "aberto" ? (
+          {diaInstalador.vaosSemFolhas > 0 && diaInstalador.status === "aberto" ? (
             <p
               role="alert"
               className="rounded-lg border border-warning-border bg-warning-muted p-4 text-base text-warning-foreground"
             >
-              {semFolhasNoDia === 1 ? "1 vão deste dia está" : `${semFolhasNoDia} vãos deste dia estão`}{" "}
-              sem número de folhas. A conta está incompleta até o admin informar.
+              {diaInstalador.vaosSemFolhas === 1
+                ? "1 vão deste dia está"
+                : `${diaInstalador.vaosSemFolhas} vãos deste dia estão`}{" "}
+              sem número de folhas. O dia só pode ser aprovado depois que o admin informar.
+              {admin ? " Use o quadro “Vãos sem número de folhas”, no alto da página." : ""}
             </p>
           ) : null}
 
@@ -137,6 +137,7 @@ export default async function ComissaoPage({
               dataIso={dia}
               status={diaInstalador.status}
               diaTerminou={dia < hoje}
+              vaosSemFolhas={diaInstalador.vaosSemFolhas}
               totalCalculado={diaInstalador.fechamento.total}
             />
           ) : null}

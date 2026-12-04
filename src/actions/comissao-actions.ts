@@ -214,7 +214,14 @@ export async function aprovarDiaAction(
     return { success: false, message: "Só dá para aprovar um dia depois que ele terminar." };
   }
 
-  const fechamento = await calcularFechamentoDia(userId, data);
+  const { fechamento, vaosSemFolhas } = await calcularFechamentoDia(userId, data);
+  // Aprovado e pago assim, o vão sairia da lista de pendências sem ter sido pago.
+  if (vaosSemFolhas > 0) {
+    return {
+      success: false,
+      message: "Há vão sem número de folhas neste dia. Informe as folhas antes de aprovar.",
+    };
+  }
   const ajustes = parsed.data.ajustes.map((ajuste) => ({
     descricao: ajuste.descricao,
     valor: reaisFromCents(centsFromReais(ajuste.valor)),
