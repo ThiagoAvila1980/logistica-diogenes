@@ -32,6 +32,8 @@ const STATUS_CLASS: Record<AgendaVaoWorkStatus, string> = {
 type Props = {
   selectedDate: string;
   todayIso: string;
+  /** Primeira data que pode ser escolhida (instalador: hoje). */
+  minDate?: string;
   groups: AgendaInstallerGroup[];
   groupByInstaller: boolean;
   dayVaoCount: number;
@@ -48,6 +50,7 @@ function weekdayLong(isoDate: string): string {
 export function InstallationAgenda({
   selectedDate,
   todayIso,
+  minDate,
   groups,
   groupByInstaller,
   dayVaoCount,
@@ -60,6 +63,10 @@ export function InstallationAgenda({
   }, [selectedDate]);
 
   function goToDate(nextDate: string) {
+    if (minDate && nextDate < minDate) {
+      setDraft(isoDateToBr(selectedDate));
+      return;
+    }
     if (nextDate === todayIso) {
       router.replace("/installation/agenda");
       return;
@@ -85,7 +92,7 @@ export function InstallationAgenda({
             htmlFor="agenda-date"
             className="mb-1 block text-sm text-muted-foreground"
           >
-            Data
+            {minDate ? "Data (de hoje em diante)" : "Data"}
           </label>
           <DateInput
             id="agenda-date"

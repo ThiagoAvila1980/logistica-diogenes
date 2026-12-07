@@ -69,8 +69,9 @@ export function MeuDiaPanel({
   userId: string;
   dataLabel: string;
   dataIso: string;
-  anteriorHref: string;
-  proximoHref: string;
+  /** Sem os dois links não há navegação: o instalador só vê o dia de hoje. */
+  anteriorHref?: string;
+  proximoHref?: string;
   status: DiaStatus;
   lancamentos: LancamentoDiaView[];
   catalogo: CatalogoAvulso[];
@@ -107,25 +108,30 @@ export function MeuDiaPanel({
   return (
     <section className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-4">
       <div className="space-y-3">
-        <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] gap-2">
-          <Button asChild variant="outline" className="h-12 w-full px-0">
-            <Link href={anteriorHref} aria-label="Dia anterior">
-              <ChevronLeft className="h-5 w-5" />
-            </Link>
-          </Button>
-          <div className="flex h-12 items-center justify-center rounded-md border bg-muted/40 px-2 text-center text-base font-semibold capitalize">
-            {dataLabel}
+        {anteriorHref && proximoHref ? (
+          <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] gap-2">
+            <Button asChild variant="outline" className="h-12 w-full px-0">
+              <Link href={anteriorHref} aria-label="Dia anterior">
+                <ChevronLeft className="h-5 w-5" />
+              </Link>
+            </Button>
+            <div className="flex h-12 items-center justify-center rounded-md border bg-muted/40 px-2 text-center text-base font-semibold">
+              <span className="inline-block first-letter:uppercase">{dataLabel}</span>
+            </div>
+            <Button asChild variant="outline" className="h-12 w-full px-0">
+              <Link href={proximoHref} aria-label="Próximo dia">
+                <ChevronRight className="h-5 w-5" />
+              </Link>
+            </Button>
           </div>
-          <Button asChild variant="outline" className="h-12 w-full px-0">
-            <Link href={proximoHref} aria-label="Próximo dia">
-              <ChevronRight className="h-5 w-5" />
-            </Link>
-          </Button>
-        </div>
+        ) : null}
 
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Meu dia</h2>
+            {anteriorHref && proximoHref ? null : (
+              <p className="text-base first-letter:uppercase">{dataLabel}</p>
+            )}
             {instaladorNome ? (
               <p className="text-base text-muted-foreground">{instaladorNome}</p>
             ) : null}

@@ -33,13 +33,13 @@ const DIA_APROVADO: ComissaoActionResult = {
   message: "Dia já aprovado para pagamento. Peça ao admin para reabrir.",
 };
 
-/** Gestor lança para qualquer instalador; o instalador só para si e até hoje. */
+/** Gestor lança para qualquer instalador e dia; o instalador só para si e só hoje. */
 async function sessaoDoLancamento(userId: string, data: string) {
   const session = await requireRole(["admin", "gerente", "instalador"]);
   const gestor = hasAnyRole(session.roles, ["admin", "gerente"]);
   if (gestor) return session;
   if (session.userId !== userId) return null;
-  if (data > getSaoPauloIsoDate()) return null;
+  if (data !== getSaoPauloIsoDate()) return null;
   return session;
 }
 

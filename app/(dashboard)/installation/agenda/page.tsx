@@ -22,7 +22,9 @@ export default async function InstallationAgendaPage({
   const { date: dateParam } = await searchParams;
 
   const todayIso = getSaoPauloIsoDate();
-  const selectedDate = resolveAgendaDate(dateParam, todayIso);
+  // Instalador não vê histórico: data passada vira hoje. Os próximos dias continuam.
+  const pedida = resolveAgendaDate(dateParam, todayIso);
+  const selectedDate = !viewAll && pedida < todayIso ? todayIso : pedida;
   const installerIdFilter = !viewAll && session ? session.userId : undefined;
 
   const dayVaos = await listInstallationAgendaVaos({
@@ -43,6 +45,7 @@ export default async function InstallationAgendaPage({
     <InstallationAgenda
       selectedDate={selectedDate}
       todayIso={todayIso}
+      minDate={viewAll ? undefined : todayIso}
       groups={groups}
       groupByInstaller={viewAll}
       dayVaoCount={dayVaos.length}

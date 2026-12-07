@@ -71,7 +71,9 @@ export default async function InstallationIndexPage({
     installerIdFilter,
   );
 
-  const dia = resolveAgendaDate(params.dia, getSaoPauloIsoDate());
+  // Instalador não vê histórico: sempre o dia de hoje, mesmo com ?dia na URL.
+  const hoje = getSaoPauloIsoDate();
+  const dia = viewAll ? resolveAgendaDate(params.dia, hoje) : hoje;
   const comissao =
     session && hasRole(roles, "instalador") ? await carregarComissaoDia(dia) : null;
   const meuDia = session ? comissao?.porInstalador[session.userId] : undefined;
@@ -90,8 +92,8 @@ export default async function InstallationIndexPage({
           userId={session.userId}
           dataLabel={formatDiaCurto(dia)}
           dataIso={dia}
-          anteriorHref={hrefComDia("/installation", shiftIsoDate(dia, -1))}
-          proximoHref={hrefComDia("/installation", shiftIsoDate(dia, 1))}
+          anteriorHref={viewAll ? hrefComDia("/installation", shiftIsoDate(dia, -1)) : undefined}
+          proximoHref={viewAll ? hrefComDia("/installation", shiftIsoDate(dia, 1)) : undefined}
           status={meuDia.status}
           lancamentos={meuDia.lancamentos}
           catalogo={comissao.catalogo}

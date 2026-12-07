@@ -29,17 +29,18 @@ export default async function ComissaoPage({
   const session = await getSession();
   const params = await searchParams;
   const hoje = getSaoPauloIsoDate();
-  const dia = resolveAgendaDate(params.dia, hoje);
   const roles = session?.roles ?? [];
   const gestor = hasAnyRole(roles, ["admin", "gerente"]);
+  // Instalador não vê histórico: sempre o dia de hoje, mesmo com ?dia na URL.
+  const dia = gestor ? resolveAgendaDate(params.dia, hoje) : hoje;
   const admin = hasRole(roles, "admin");
   const proprio = session?.userId;
 
   const [comissao, saldos, diasEmAberto, vaosSemFolhas] = await Promise.all([
     carregarComissaoDia(dia),
     carregarSaldos(gestor ? undefined : proprio),
-    carregarDiasEmAberto(),
-    carregarVaosSemFolhas(dia),
+    gestor ? carregarDiasEmAberto() : new Map<string, string[]>(),
+    admin ? carregarVaosSemFolhas(dia) : [],
   ]);
 
   const escolhido = gestor
@@ -48,14 +49,18 @@ export default async function ComissaoPage({
     : proprio;
   const diaInstalador = escolhido ? comissao.porInstalador[escolhido] : undefined;
   const instalador = comissao.instaladores.find((item) => item.id === escolhido);
-  const pagamentos = escolhido ? await carregarPagamentos(escolhido) : [];
+  const pagamentos = gestor && escolhido ? await carregarPagamentos(escolhido) : [];
   const instaladorParam = gestor ? escolhido : undefined;
 
   return (
     <div className="space-y-4 mobile-form-offset lg:pb-0">
       <PageHeading
         title="Comissão"
-        description="Fechamento do dia, aprovação do admin e saldo a pagar."
+        description={
+          gestor
+            ? "Fechamento do dia, aprovação do admin e saldo a pagar."
+            : "Seu dia de hoje e o valor a receber."
+        }
         icon={Wallet}
       />
 
@@ -108,8 +113,12 @@ export default async function ComissaoPage({
             instaladorNome={instalador?.name}
             dataLabel={formatDiaCurto(dia)}
             dataIso={dia}
-            anteriorHref={hrefComDia(ROTA, shiftIsoDate(dia, -1), instaladorParam)}
-            proximoHref={hrefComDia(ROTA, shiftIsoDate(dia, 1), instaladorParam)}
+            anteriorHref={
+              gestor ? hrefComDia(ROTA, shiftIsoDate(dia, -1), instaladorParam) : undefined
+            }
+            proximoHref={
+              gestor ? hrefComDia(ROTA, shiftIsoDate(dia, 1), instaladorParam) : undefined
+            }
             status={diaInstalador.status}
             lancamentos={diaInstalador.lancamentos}
             catalogo={comissao.catalogo}
