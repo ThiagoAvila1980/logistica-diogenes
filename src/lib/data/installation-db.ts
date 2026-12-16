@@ -35,7 +35,8 @@ function resolveScheduledDate(
   if (dates.length === 0) return null;
 
   const earliest = [...new Set(dates)].sort()[0];
-  return new Date(earliest);
+  // Meio-dia UTC: o dia do calendário é o mesmo em qualquer fuso do Brasil.
+  return new Date(`${earliest}T12:00:00Z`);
 }
 
 export async function getInstallationSummariesDb(
