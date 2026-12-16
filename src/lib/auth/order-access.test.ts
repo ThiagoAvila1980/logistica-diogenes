@@ -168,6 +168,39 @@ describe("canAccessOrder — instalador", () => {
     ).toBe(false);
   });
 
+  it("bloqueia OS concluída sem vão dele em aberto", () => {
+    expect(
+      canAccessOrder(pedro, {
+        assignedUserId: null,
+        status: "concluido",
+        installerIds: ["instalador-pedro"],
+        pendingInstallerIds: [],
+      }),
+    ).toBe(false);
+  });
+
+  it("bloqueia OS em instalação quando os vãos dele já foram concluídos", () => {
+    expect(
+      canAccessOrder(pedro, {
+        assignedUserId: null,
+        status: "instalacao_acabamento",
+        installerIds: ["instalador-pedro", "outro-instalador"],
+        pendingInstallerIds: ["outro-instalador"],
+      }),
+    ).toBe(false);
+  });
+
+  it("permite OS com etapa concluída se ainda falta um vão dele", () => {
+    expect(
+      canAccessOrder(pedro, {
+        assignedUserId: null,
+        status: "concluido",
+        installerIds: ["instalador-pedro"],
+        pendingInstallerIds: ["instalador-pedro"],
+      }),
+    ).toBe(true);
+  });
+
   it("bloqueia instalação designada a outro instalador", () => {
     expect(
       canAccessOrder(pedro, {

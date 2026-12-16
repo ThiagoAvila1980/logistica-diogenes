@@ -28,13 +28,18 @@ async function enrichOrdersForAccess<
       : Promise.resolve({} as Record<string, string[]>),
     needsInstallers
       ? getInstallerIdsByOsIds(orders.map((order) => order.id))
-      : Promise.resolve({} as Record<string, string[]>),
+      : Promise.resolve({} as Awaited<ReturnType<typeof getInstallerIdsByOsIds>>),
   ]);
 
   return orders.map((order) => ({
     ...order,
     ...(needsDrivers ? { driverIds: driverIdsByOs[order.id] ?? [] } : {}),
-    ...(needsInstallers ? { installerIds: installerIdsByOs[order.id] ?? [] } : {}),
+    ...(needsInstallers
+      ? {
+          installerIds: installerIdsByOs[order.id]?.installerIds ?? [],
+          pendingInstallerIds: installerIdsByOs[order.id]?.pendingInstallerIds ?? [],
+        }
+      : {}),
   }));
 }
 

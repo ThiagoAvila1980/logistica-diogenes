@@ -18,9 +18,26 @@ export function collectInstallerIdsFromMeasurementItems(
   return [...ids];
 }
 
+/** Instaladores com algum vão de instalação ainda não concluído. */
+export function collectPendingInstallerIdsFromMeasurementItems(
+  items: MeasurementLineItem[] | null | undefined,
+): string[] {
+  const ids = new Set<string>();
+  for (const item of selectInstallationLineItems(items ?? [])) {
+    const installerId = item.installationProgress?.installerId;
+    if (installerId && !isVaoInstallationConcluded(item)) ids.add(installerId);
+  }
+  return [...ids];
+}
+
+export type InstallerAccessByOs = {
+  installerIds: string[];
+  pendingInstallerIds: string[];
+};
+
 export async function getInstallerIdsByOsIds(
   osIds: string[],
-): Promise<Record<string, string[]>> {
+): Promise<Record<string, InstallerAccessByOs>> {
   if (osIds.length === 0) return {};
 
   const db = getDb();
@@ -33,12 +50,16 @@ export async function getInstallerIdsByOsIds(
 
   return Object.fromEntries(
     uniqueIds.map((osId) => {
-      const measurement = rows.find((row) => row.id === osId);
+      const items = rows.find((row) => row.id === osId)?.items as
+        | MeasurementLineItem[]
+        | null
+        | undefined;
       return [
         osId,
-        collectInstallerIdsFromMeasurementItems(
-          measurement?.items as MeasurementLineItem[] | null | undefined,
-        ),
+        {
+          installerIds: collectInstallerIdsFromMeasurementItems(items),
+          pendingInstallerIds: collectPendingInstallerIdsFromMeasurementItems(items),
+        },
       ];
     }),
   );

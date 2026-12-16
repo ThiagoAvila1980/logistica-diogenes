@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServiceOrderById } from "@/lib/data/orders";
 import { getInstallationDetailForOs } from "@/lib/data/installation-detail";
@@ -30,7 +31,36 @@ export default async function InstallationOsPage({ params }: Props) {
     getServiceOrderById(osId),
     getSession(),
   ]);
-  if (!order) notFound();
+  if (!order) {
+    // Instalador sem vão em aberto na OS (inclusive logo depois de concluir o
+    // último vão dele, quando a página recarrega): aviso, não página de erro.
+    const roles = session?.roles ?? [];
+    if (hasRole(roles, "instalador") && !canViewAllOrders(roles)) {
+      return (
+        <>
+          <PageHeading
+            title="Instalação"
+            icon={Hammer}
+            backHref="/installation"
+            backAriaLabel="Voltar à instalação"
+          />
+          <div className="space-y-4 rounded-xl border bg-card p-6 text-center">
+            <p className="text-base font-medium">Nenhum vão seu em aberto nesta OS.</p>
+            <p className="text-sm text-muted-foreground">
+              Quando você conclui seus vãos, a OS sai da sua lista e não fica disponível para consulta.
+            </p>
+            <Link
+              href="/installation"
+              className="inline-flex h-12 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground"
+            >
+              Voltar para Instalação
+            </Link>
+          </div>
+        </>
+      );
+    }
+    notFound();
+  }
 
   const isManager = canViewAllOrders(session?.roles ?? []);
   const isAdmin = hasRole(session?.roles ?? [], "admin");

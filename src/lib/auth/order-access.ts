@@ -16,6 +16,8 @@ export type OrderAccessFields = {
   driverIds?: readonly string[];
   /** Instaladores designados na instalação (por vão). */
   installerIds?: readonly string[];
+  /** Instaladores com vão ainda não concluído. Ausente = não checado. */
+  pendingInstallerIds?: readonly string[];
 };
 
 /** Status visíveis no módulo de cada operador (alinhado aos filtros das páginas). */
@@ -65,7 +67,8 @@ export function getVisibleStatusesForRoles(
 /**
  * Operador vê OS atribuída a si ou sem responsável (pool).
  * Admin/gerente veem todas.
- * Instalador vê instalações somente quando designado por vão.
+ * Instalador vê instalações somente quando designado por vão e enquanto tiver
+ * vão dele em aberto: OS finalizada para ele não fica como histórico.
  * Motorista vê transportes somente quando designado como motorista.
  */
 export function canAccessOrder(
@@ -94,9 +97,10 @@ export function canAccessOrder(
     hasAnyRole(session.roles, ["instalador"]) &&
     isInstallationPhaseStatus(order.status)
   ) {
-    return isInstallerResponsibleForOrder(
-      session.userId,
-      order.installerIds,
+    return (
+      isInstallerResponsibleForOrder(session.userId, order.installerIds) &&
+      (order.pendingInstallerIds === undefined ||
+        order.pendingInstallerIds.includes(session.userId))
     );
   }
 
