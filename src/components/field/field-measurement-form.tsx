@@ -74,6 +74,7 @@ import {
   sanitizeMeasurementItem,
 } from "@/lib/measurement/dimensions";
 import { sortMeasurementItemsOldestFirst } from "@/lib/measurement/item-order";
+import { vaoSemFolhas } from "@/lib/comissao/peca";
 import { getVaoNumber } from "@/lib/measurement/vao-item-subtitle";
 import { hasRemainingUnsentMeasurementItems } from "@/lib/workflow/aggregates";
 
@@ -522,6 +523,21 @@ export function FieldMeasurementForm({
   }
 
   function handleRequestSaveMeasurement() {
+    // Mesma regra do servidor: vão cobrado por folha precisa do número de folhas.
+    const semFolhas = sortMeasurementItemsOldestFirst(items).find(
+      (item) => item.sentToCutting !== true && vaoSemFolhas(item, lookups.tipoEnvidracamento),
+    );
+    if (semFolhas) {
+      setExpandedItemId(semFolhas.id);
+      requestAnimationFrame(() => {
+        const input = document.getElementById(`folhas-${semFolhas.id}`);
+        if (input instanceof HTMLInputElement) {
+          input.focus();
+          input.reportValidity();
+        }
+      });
+      return;
+    }
     setConfirmOpen(true);
   }
 
