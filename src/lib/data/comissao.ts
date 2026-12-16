@@ -19,6 +19,7 @@ import {
   type FechamentoDia,
 } from "@/lib/comissao/fechar";
 import { shiftIsoDate } from "@/lib/comissao/datas";
+import { reaisFromCents, valorAvulsoCentavos } from "@/lib/comissao/regras";
 import { diaPagamentoVao, origensDoVao } from "@/lib/comissao/vao";
 import { applyComissaoPeca, vaoSemFolhas } from "@/lib/comissao/peca";
 import { listMeasurementLookups } from "@/lib/data/lookups";
@@ -34,6 +35,8 @@ export type LancamentoDiaView = {
   horas: string | null;
   valor: string;
   calculo: ServicoCalculo;
+  /** Valor do lançamento em reais, já com adicional por peça ou por hora. */
+  total: number;
 };
 
 export type CatalogoAvulso = {
@@ -149,7 +152,7 @@ async function carregarMovimentoDia(
 
   for (const row of lancamentoRows) {
     const movimento = de(row.userId);
-    movimento.avulsos.push({
+    const avulso: AvulsoOrigem = {
       descricao: row.descricao,
       valor: row.valor,
       calculo: row.calculo,
@@ -157,7 +160,8 @@ async function carregarMovimentoDia(
       horasIncluidas: row.horasIncluidas,
       quantidade: row.quantidade,
       horas: row.horas == null ? null : Number(row.horas),
-    });
+    };
+    movimento.avulsos.push(avulso);
     movimento.lancamentos.push({
       id: row.id,
       descricao: row.descricao,
@@ -165,6 +169,7 @@ async function carregarMovimentoDia(
       horas: row.horas,
       valor: row.valor,
       calculo: row.calculo,
+      total: reaisFromCents(valorAvulsoCentavos(avulso)),
     });
   }
 

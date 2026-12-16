@@ -156,7 +156,7 @@ export function MeuDiaPanel({
                       ? `${lancamento.horas.replace(".", ",")} h`
                       : `Qtd ${lancamento.quantidade}`}
                     {" · "}
-                    {formatReais(lancamento.valor)}
+                    {formatReais(lancamento.total)}
                   </p>
                 </div>
                 {canEdit ? (
