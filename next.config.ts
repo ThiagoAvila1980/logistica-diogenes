@@ -78,7 +78,6 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "15mb",
     },
   },
-  turbopack: {},
   webpack: (config, { dev, nextRuntime, webpack }) => {
     // O instrumentation também gera bundle edge. Esse runtime não entende
     // node:child_process do backup, e o next build inteiro falha.
@@ -106,4 +105,15 @@ const withSerwist = withSerwistInit({
   disable: process.env.NODE_ENV === "development",
 });
 
-export default withSerwist(nextConfig);
+const config = withSerwist(nextConfig);
+
+// `next dev --turbopack` não aplica `webpack`. Manter a função no objeto
+// exportado dispara o aviso de Turbopack sem configuração. O build e o
+// `dev:webpack` continuam com ela.
+function configForBundler(resolved: NextConfig): NextConfig {
+  if (!process.env.TURBOPACK) return resolved;
+  const { webpack: _webpack, ...rest } = resolved;
+  return rest;
+}
+
+export default configForBundler(config);
