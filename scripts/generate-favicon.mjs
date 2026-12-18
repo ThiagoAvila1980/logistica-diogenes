@@ -94,9 +94,13 @@ async function web() {
   }
   writeFileSync(join(PUBLIC, "favicon.ico"), buildIco(favicons));
 
-  // PWA "any": transparente.
+  // PWA "any": fundo branco opaco. Transparente, o Windows e alguns launchers
+  // Android preenchem o fundo com uma cor própria (ficava azulado).
   for (const size of [192, 512]) {
-    writeFileSync(join(PUBLIC, `icon-${size}.png`), await compose({ width: size, scale: 0.9 }));
+    writeFileSync(
+      join(PUBLIC, `icon-${size}.png`),
+      await compose({ width: size, scale: 0.8, background: WHITE }),
+    );
   }
   // PWA "maskable": fundo branco e marca dentro do círculo seguro (80%).
   for (const size of [192, 512]) {
