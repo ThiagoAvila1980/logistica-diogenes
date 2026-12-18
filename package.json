@@ -64,6 +64,7 @@
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "^5.4.296",
     "postgres": "^3.4.5",
+    "prettier": "3.9.6",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
