@@ -66,8 +66,8 @@ export default async function AuthLayout({
           <Image
             src="/logotipo.png"
             alt="Diógenes Envidraçamentos Especiais"
-            width={1024}
-            height={1024}
+            width={1600}
+            height={1395}
             priority
             className="h-auto w-full max-w-[220px] object-contain sm:max-w-[260px] lg:max-w-[280px]"
           />
