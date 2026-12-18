@@ -31,8 +31,8 @@ export default function Footer() {
               <Image
                 src="/logotipo.png"
                 alt="Diogenes Envidraçamentos"
-                width={674}
-                height={574}
+                width={1600}
+                height={1395}
                 className="h-11 w-auto object-contain"
               />
               <div>

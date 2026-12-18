@@ -4,14 +4,16 @@
 // Fontes: public/icon.svg (só a marca) e public/logotipo.svg (marca + nome,
 // usado no login e no PDF). Ambas foram vetorizadas a partir das logos do
 // cliente, por isso ficam nítidas em qualquer tamanho. Para mudar a marca,
-// troque o SVG e rode `node scripts/generate-favicon.mjs`.
+// troque o SVG e rode `node scripts/generate-favicon.mjs`. Também atualiza
+// os arquivos da landing em site/public.
 import sharp from "sharp";
-import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
 const PUBLIC = join(ROOT, "public");
 const ANDROID_RES = join(ROOT, "android/app/src/main/res");
+const SITE_PUBLIC = join(ROOT, "site/public");
 const SVG = readFileSync(join(PUBLIC, "icon.svg"));
 
 const WHITE = { r: 255, g: 255, b: 255, alpha: 1 };
@@ -154,9 +156,21 @@ async function android() {
   }
 }
 
+async function site() {
+  if (!existsSync(SITE_PUBLIC)) return;
+  // Mesmos favicons e ícone do iOS do sistema.
+  for (const name of ["favicon.ico", "apple-touch-icon.png", "icon-192.png"]) {
+    copyFileSync(join(PUBLIC, name), join(SITE_PUBLIC, name));
+  }
+  copyFileSync(join(PUBLIC, "logotipo.png"), join(SITE_PUBLIC, "logotipo.png"));
+  // Marca transparente: cabeçalho e máscara dourada do hero (usa o alpha).
+  writeFileSync(join(SITE_PUBLIC, "logo-icon.png"), await compose({ width: 1024, scale: 1 }));
+}
+
 async function main() {
   await web();
   await android();
+  await site();
   // Substituído por apple-touch-icon.png.
   const legacy = join(PUBLIC, "logo 01.png");
   if (existsSync(legacy)) unlinkSync(legacy);

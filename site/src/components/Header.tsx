@@ -40,8 +40,8 @@ export default function Header() {
             <Image
               src="/logo-icon.png"
               alt="Diogenes Envidraçamentos"
-              width={576}
-              height={576}
+              width={1024}
+              height={1024}
               className="h-10 w-10 md:h-12 md:w-12 object-contain shrink-0"
               priority
             />
